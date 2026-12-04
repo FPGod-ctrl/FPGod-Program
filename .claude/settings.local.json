@@ -12,7 +12,8 @@
       "Read(//c/Users/TristanBiro/Legacy Risk Advice/Legacy - Documents/**)",
       "PowerShell(git check-ignore -v legacy/soa/x.docx)",
       "PowerShell(Get-ChildItem legacy -Directory | Select-Object Name; \"---packs\"; Get-ChildItem legacy\\\\packs -Recurse -Depth 1 | Select-Object FullName; \"---downloads\"; Get-ChildItem \"$env:USERPROFILE\\\\Downloads\" | Sort-Object LastWriteTime -Descending | Select-Object -First 60 Name, LastWriteTime)",
-      "PowerShell(Get-ChildItem -Recurse -Directory -Depth 3 .claude, legacy, server\\\\scripts, server\\\\src -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch 'node_modules' } | ForEach-Object { $_.FullName.Replace\\(\\(Get-Location\\).Path + '\\\\',''\\) })"
+      "PowerShell(Get-ChildItem -Recurse -Directory -Depth 3 .claude, legacy, server\\\\scripts, server\\\\src -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch 'node_modules' } | ForEach-Object { $_.FullName.Replace\\(\\(Get-Location\\).Path + '\\\\',''\\) })",
+      "Read(//c/Users/TristanBiro/.claude/**)"
     ]
   }
 }
