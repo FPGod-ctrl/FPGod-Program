@@ -9,17 +9,18 @@ description: >
   Use only on Tristan's command: "build the pack for X", "do the SOA pack for X", "DocuSign pack for
   X", "get X's pack ready to send".
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   owner: Legacy Risk Advice
-  updated: 27 Oct 2026
+  updated: 1 Dec 2026
 ---
 
 # Build the SOA pack
 
-Version 1.0.0. Every point Tristan had not yet answered is settled on its default and tagged
-`(default, Q-PK-n)`. The one question with no safe default is tagged `(open, Q-PK-1)` and the
-skill stops and asks there. Answers he gives later become 1.1 updates. The question list is kept
-in the repo at `skills-draft/_questions/build-pack.md`.
+Version 1.1.0. Every point Tristan had not yet answered is settled on its default and tagged
+`(default, Q-PK-n)`. Answered points are tagged with his name and date. Q-PK-1 (countersigner)
+and Q-PK-19 (wrong adviser) were answered on 1 Dec 2026: **Tristan Biro countersigns every pack,
+and any firm document that names Joshua Davidson (JD) as adviser is swapped to Tristan on the pack
+copy.** The question list is kept in the repo at `skills-draft/_questions/build-pack.md`.
 
 Firm identity, adviser details, the client data rule, the SharePoint read-only rule, the email
 rule, folder layout and general naming are in `../_shared/firm-settings.md` and
@@ -73,9 +74,12 @@ without renaming or reordering anything. The pack must match what the firm signe
 2. **Pick the documents.** For each document type take the newest final version by date in the
    current year's folder. If there are two "Final"s, hash both: identical → use either and note
    it; different → stop and ask Tristan which one. (default, Q-PK-14)
-3. **Check the adviser.** The SOA, Fact Find and FSG must carry Tristan Biro. Insurer applications
-   stay under Josh Davidson (adviser split, 26 Oct 2026). If the SOA or Fact Find shows the wrong
-   adviser, do not fix it. Stop and tell Tristan before building further. (default, Q-PK-19)
+3. **Check the adviser.** Tristan Biro is the adviser and countersigner on every pack, so the SOA,
+   Fact Find, Risk Checklist and FSG must carry him. Grep each source for "Davidson" first (swapped
+   files are sometimes filed back into SharePoint, so a JD-era SOA may already be done). If one
+   still names JD, do the adviser swap on the pack copy (exception 3 below). No need to ask.
+   Insurer applications stay under JD (adviser split, 26 Oct 2026) and are never swapped. If a
+   document names any other adviser, stop and ask. (Tristan, 1 Dec 2026; answers Q-PK-19)
 4. **Make the pack folder.** `<DOWNLOADS>\<Surname> - SOA Pack\` (single or same-surname
    couple) or `<DOWNLOADS>\<Surname1> & <Surname2> - SOA Pack\` (different surnames).
    (default, Q-PK-12) If it already exists, never delete or wipe it: build into
@@ -102,9 +106,9 @@ without renaming or reordering anything. The pack must match what the firm signe
 10. **Insurer forms.** Add a rollover authority when cover is funded by rollover and the
     application does not cover it. Leave out the TAL direct debit when the TAL summary holds the
     payment details. Ask Tristan about any other form. (default, Q-PK-10)
-11. **FINAL Insurance Summaries.** Copy in the PDFs made by `cvc-summary`, one per life insured.
-    If they do not exist yet, say so in the review list. Do not build them inside this skill
-    unless Tristan asks.
+11. **FINAL Insurance Summaries. Always.** Every SOA pack has one per life insured. If they do
+    not exist yet, build them with `cvc-summary` as part of the pack (no separate ask needed),
+    using the figures in the SOA being packed, then copy the PDFs in. (Tristan, 2 Nov 2026.)
 12. **Write the READ ME** from `references/readme-template.md`: contents, DocuSign routing per
     person, full SHA-256 hashes (default, Q-PK-18), edited items, review list. Then always run
     `python legacy/packs/readme_to_docx.py "<READ ME .md>"` so the pack holds `0 - READ ME.md`
@@ -115,8 +119,8 @@ without renaming or reordering anything. The pack must match what the firm signe
 14. **Run the checks** below, then hand over.
 15. **DocuSign: only if Tristan asks.** Otherwise skip it. (default, Q-PK-6) When asked, follow
     `references/docusign.md`: Claude writes the manifest, runs the dry run, shows Tristan the
-    result, and creates the draft envelope only on his say-so. Draft only, never sent. Before
-    any real draft, Tristan must say who countersigns. (open, Q-PK-1)
+    result, and creates the draft envelope only on his say-so. Draft only, never sent. Tristan
+    Biro countersigns, routing order 2. (Tristan, 1 Dec 2026; answers Q-PK-1)
 
 ## Hard rules
 
@@ -127,13 +131,24 @@ READ ME. If one looks stale or wrong, copy it anyway and flag it. Never fix it. 
 is treated the same way: plain copy, hashed, PDF if Word-only, outside the envelope.
 (default, Q-PK-20)
 
-Only two exceptions:
+Only three exceptions:
 
 1. **Word-only firm document.** Add a PDF exported read-only next to the copied .docx. Confirm the
    .docx hash is unchanged. Never replace or edit the .docx. (Tristan, 22 Oct 2026.)
 2. **Firm cancellation letter.** On the pack copy only, fill the `____/____/____` date with the
    build date and replace the "amend your records" line with the cancel line. Mark it in the
    READ ME as edited, not as a byte-for-byte copy. (Tristan, 23 Oct 2026.)
+3. **Adviser swap, JD to Tristan.** When the SOA, Fact Find or Risk Checklist names Joshua
+   Davidson as adviser, on the pack copy only run
+   `python -E -P -X utf8 legacy/packs/swap_adviser.py soa|ff|rc "<copy.docx>" "<pack file.docx>"`.
+   It changes the SOA cover page (Prepared by, phone, email, licensee text box), sign-off and
+   Authority to Proceed blocks to `Tristan Biro Sub-Authorised Representative (No 1313019) of
+   Legacy Risk Advice Pty Ltd (CAR #1296611)`, the FF header to `Adviser: Biro, Tristan` plus its
+   signature block, and the Risk Checklist "Advisor:" cell. It stops if any JD detail is left.
+   Then export the PDF from the swapped .docx (never ship the old JD PDF). Mark each one in the
+   READ ME as edited, with both hashes. The FSG is always Tristan's. Never swap insurer
+   applications or the Change of Servicing Rights adviser codes (CoSR keeps JD's codes).
+   (Tristan, 1 Dec 2026: "co-signer on everything to be me".)
 
 Also:
 
@@ -185,16 +200,17 @@ known faults:
 | TAL application summary already holds the payment details | Leave out the TAL direct debit form. (default, Q-PK-10) |
 | Cover funded by rollover and the application does not cover it | Add the insurer's rollover authority. (default, Q-PK-10) |
 | Any other insurer form (beneficiary nomination, other direct debits) | Ask Tristan. (default, Q-PK-10) |
-| Which FSG | The FSG Combined 2026 file from `<ADVISER_DOCS>`, copied unchanged as `NN - FSG.pdf`. Review line: Part Two v8.0 shows out-of-date contact details; corrected profile pending from Synchron. Josh Davidson's folder only if Tristan asks. (default, Q-PK-2) |
+| Which FSG | The FSG Combined 2026 file from `<ADVISER_DOCS>`, copied unchanged as `NN - FSG.pdf`. Review line: Part Two v8.0 shows out-of-date contact details; corrected profile pending from Synchron. Always Tristan's FSG, even when the SOA was first written under JD. (default, Q-PK-2; Tristan, 1 Dec 2026) |
 | PDS | Take it from the insurer's website or a recent client folder (template library and insurer guide folders are often superseded). Check its date against the insurer's site. Keep the insurer's file name. Put the date on the review list. (default, Q-PK-11) |
-| No FINAL Insurance Summary built yet | Flag in review list. Run `cvc-summary` only if Tristan asks. |
+| No FINAL Insurance Summary built yet | Build it with `cvc-summary` from the SOA's figures and put it in the pack. Never ship a pack without one per life insured. (Tristan, 2 Nov 2026) |
 | Pack folder already exists | Never delete. Build into `<name> - SOA Pack (rebuilt dd-mm-yyyy)` and say so. (default, Q-PK-13) |
 | Pack folder is locked | Build into a new folder name and say so. |
-| SOA or Fact Find shows the wrong adviser | Never edit. Stop and tell Tristan before building further. (default, Q-PK-19) |
+| SOA, Fact Find or Risk Checklist names Joshua Davidson | Adviser swap to Tristan on the pack copy (exception 3), PDF from the swapped .docx, listed as edited. Don't ask. (Tristan, 1 Dec 2026; answers Q-PK-19) |
+| A document names any adviser other than Tristan or JD | Never edit. Stop and ask Tristan. |
 | Risk Checklist | Plain copy, hashed, PDF if Word-only, outside the envelope. (default, Q-PK-20) |
 | .docx and .pdf of one document | Share one number. Only the PDF goes in the envelope; the .docx stays in the folder for reference. (default, Q-PK-8) |
 | Who signs what | Envelope = every numbered item up to and including the PDS. Clients sign the SOA Authority to Proceed, their own application(s) and their own letters. FSG, Fact Find and PDS go in with no fields. (default, Q-PK-3) |
-| Who countersigns | Not settled. Write `[ADVISER TO CONFIRM]` in the READ ME routing, put it on the review list, and ask Tristan before any real DocuSign draft. (open, Q-PK-1) |
+| Who countersigns | Tristan Biro, on every pack, including SOAs first written under JD. Routing order 2, after the clients. (Tristan, 1 Dec 2026; answers Q-PK-1) |
 
 ## Output
 
@@ -245,8 +261,11 @@ READ ME DocuSign lines and review lines: see `references/readme-template.md`.
 - [ ] Each application and FINAL summary is named after the person printed on it.
 - [ ] The FSG is the Combined 2026 file from the adviser's folder.
 - [ ] PDS dates checked and listed on the review list.
+- [ ] One FINAL Insurance Summary per life insured is in the pack. (Tristan, 2 Nov 2026)
 - [ ] FINAL summaries and Risk Checklist are marked "not in envelope" in the READ ME.
-- [ ] Countersigner shown as `[ADVISER TO CONFIRM]` until Tristan answers. (open, Q-PK-1)
+- [ ] READ ME routing names Tristan Biro as countersigner. No "Davidson" left in the SOA, Fact
+      Find or Risk Checklist in the pack (insurer applications and CoSR codes excepted), and any
+      swapped file is listed as edited with both hashes.
 - [ ] Restamp done last. Explorer sorted by Date modified (newest first) shows READ ME, 01, 02 …
 - [ ] Nothing was written in SharePoint. Nothing was sent. No pack folder was deleted.
 - [ ] Hand over: the pack path, the review list, and what Tristan still has to do. The READ ME
@@ -254,7 +273,7 @@ READ ME DocuSign lines and review lines: see `references/readme-template.md`.
 
 ## Decisions taken on defaults
 
-Version 1.0.0 applies the stated default for Q-PK-2 to Q-PK-20 and the shared defaults Q-SH-2,
-Q-SH-4 and Q-SH-7. Still open: **Q-PK-1** (DocuSign countersigner) — no default; the skill writes
-`[ADVISER TO CONFIRM]` and asks before any real draft. Questions file:
+Version 1.1.0 applies the stated default for Q-PK-2 to Q-PK-18 and Q-PK-20 and the shared
+defaults Q-SH-2, Q-SH-4 and Q-SH-7. Answered 1 Dec 2026: Q-PK-1 (Tristan countersigns
+everything) and Q-PK-19 (swap JD to Tristan on the pack copy). Questions file:
 `skills-draft/_questions/build-pack.md`.

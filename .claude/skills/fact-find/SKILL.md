@@ -1,16 +1,18 @@
 ---
 name: fact-find
-description: Stage 2 of the Legacy SOA pipeline. Fills Legacy Risk Advice's 2026 Fact Find (the XPLAN/Opex form) from a meeting transcript, plus the Initial Meeting Notes if they exist. Records the client's full circumstances on the house form, in the client's voice, without pre-empting the advice. Use when Tristan asks to "do the fact find", "fill the fact find", "fact find from this transcript", "redo the fact find" or "update the fact find". It runs as the second step, after meeting-notes and before soa-notes, when Tristan pastes a transcript or asks to "prep the SOA".
+description: Stage 2 of the Legacy SOA pipeline. Fills Legacy Risk Advice's Personal Insurance Fact Find (a 20-page fillable PDF, v1.1) from a meeting transcript, plus the Initial Meeting Notes if they exist. Records the client's circumstances, health, work, existing cover and what they want to protect, without pre-empting the advice. Use when Tristan asks to "do the fact find", "fill the fact find", "fact find from this transcript", "redo the fact find" or "update the fact find". It runs as the second step, after meeting-notes and before soa-notes, when Tristan pastes a transcript or asks to "prep the SOA".
 metadata:
-  version: 1.0.0
+  version: 2.0.0
   owner: Legacy Risk Advice
 ---
 
-# 2026 Fact Find
+# Personal Insurance Fact Find
 
 ## Purpose
 
-Capture the client's circumstances on the firm's 2026 Fact Find form: why they want advice, their story, goals, personal and contact details, dependants, employment, health, cashflow, assets, liabilities, super, existing insurance, estate planning, and the agreed scope of advice. The fact find is **the client's record of what they asked for**. The SOA must answer it, so it must never pre-empt the recommendation.
+Capture the client's circumstances on the firm's **Personal Insurance Fact Find** (fillable PDF, 12 sections): why they want advice, who relies on them, finances, work and duties, health, existing cover, which covers they want reviewed, what they would need, and what they would pay. The fact find is **the client's record of what they asked for**. The SOA must answer it, so it must never pre-empt the recommendation.
+
+This form replaced the 2026 XPLAN/Opex Word fact find on 11 Nov 2026. Tristan also has a general wealth "Client Fact Find" (v1.0); it is **not** used. Fact finds already signed on the old form stay as they are.
 
 Firm identity, adviser details, the client data rule, SharePoint read-only, the email rule, folder layout and naming: see `../_shared/firm-settings.md` and `../_shared/firm-rules.md`.
 
@@ -18,129 +20,114 @@ Firm identity, adviser details, the client data rule, SharePoint read-only, the 
 
 - After an initial or review meeting, once the transcript is available.
 - As Stage 2 of the Stage 1-3 run (after `meeting-notes`, before `soa-notes`). The run, the case folder layout and the combined runner are described in `../meeting-notes/SKILL.md`.
-- Initial and review meetings use the same form. For a review client, see the decision rules (default, Q-FF-7).
 
 ## When not to use
 
 - Do not use it to write the SOA, and never start the SOA without Tristan's command.
-- Do not edit a fact find the paraplanner has already corrected in the client file. That copy is the record, and this skill never overwrites it (default, Q-FF-13).
+- Do not overwrite a fact find the paraplanner or client has already completed in the client file. That copy is the record (default, Q-FF-13).
 
 ## Inputs
 
 | Input | Required? | What to take from it |
 |---|---|---|
 | Meeting transcript | **Required** | Every fact on the form. |
-| Client names and preferred names | **Required** | Column headers (preferred first names), full names (cover table, signatories). Single or couple. |
-| Meeting date | **Required** | `Date Completed`, and the age in each DOB, which is the age as at the meeting date (default, Q-FF-8). Ask if missing. The file date stamp is the build date, not the meeting date (default, Q-FF-9). |
-| Initial Meeting Notes (this case) | Optional | Use to stay consistent. If they differ from the transcript, the transcript wins and you report the difference. |
-| Adviser notes from Tristan | Optional | They take precedence over the transcript. |
-| Existing client file (previous signed fact find, insurer schedules, renewal letters) | Only when Tristan names the folder or asks for it | DOBs, address, existing cover, super. Copy out first (`../case-folder-intake/SKILL.md` has the safe method); read only. Check DOBs against an insurer certificate where there is one. The fact find can be wrong (default, Q-FF-12). |
-| The SOA's Executive summary and Scope (only if the SOA already exists) | Optional | Copy word for word into Scope of advice and Agreed scope (default, Q-FF-3). |
-| Firm master `Fact Find - master.docx` | Optional (needed for tooling) | The form. Clone and fill; never rebuild. |
+| Client names and preferred names | **Required** | Single or couple. Preferred names = `clients`; full names for the cover, declaration and authority pages. |
+| Meeting date | **Required** | Cover date, and the age in each DOB (age as at the meeting date, default Q-FF-8). The file date stamp is the build date (default, Q-FF-9). |
+| Initial Meeting Notes (this case) | Optional | Stay consistent. Transcript wins; report differences. |
+| Adviser notes from Tristan | Optional | Take precedence over the transcript. |
+| Existing client file | Only when Tristan names the folder or asks | DOBs, address, existing cover, super. Copy out first (`../case-folder-intake/SKILL.md`); read only (default, Q-FF-12). |
+| Master `Personal Insurance Fact Find - master.pdf` | Needed for tooling | The form. Filled as a copy; never edited. |
 
 ## Steps
 
 1. **Confirm** single or couple, the preferred names, the full names and the meeting date.
-2. **Gather known facts** from the client file only if Tristan named the folder or asked. Copy files out. Read only (default, Q-FF-12).
-3. **Read the whole transcript** and list every stated fact under the form's sections (see `references/form-sections.md`).
-4. **Write the "about the advice" boxes first**: Why are you seeking advice, Your story, goals, Scope of advice, Agreed scope. Second person. No product (see Hard rules).
-5. **Fill the data sections** in form order, using the suggested row labels and only rows that hold something (default, Q-FF-10). Write `TBC` for each fact that should be known but was not said.
-6. **Tick the Not applicable / Not disclosed box** for each section that does not apply or was not discussed (default, Q-FF-11).
-7. **Fill About our advice**: Scope of advice, Agreed scope of advice, Incomplete or inaccurate information, Adviser expertise. Leave Advice limitations as the master's wording, unchanged (default, Q-FF-17).
-8. **Fill the cover table and the client signatory names.** The adviser signatory is Tristan Biro (default, Q-FF-1).
-9. **Single client:** remove the partner column from every per-client table and the partner signatory columns.
-10. **Build** on the master (see Tooling), or with the other two documents through the Stage 1-3 runner. Without the master, write the content in the form's section order and tell Tristan it is not on the form.
-11. **Correct the adviser signatory by hand** if the built document names any adviser other than Tristan Biro (the builder leaves the master's signatory as it is). Say so in the handover (default, Q-FF-1).
-12. **Run the checks** below.
-13. **Hand over**: the file path(s), the list of every `TBC` in plain words, any missing totals, and every contradiction between the transcript, the meeting notes and the client file. Name any fact the SOA must also carry (for example "Will in place: Yes"). Say the adviser signatory was checked. End with the version line (firm-rules §10.2). In a Stage 1-3 run, continue to `soa-notes` and hand over once at the end.
+2. **Gather known facts** from the client file only if Tristan named the folder or asked.
+3. **Read the whole transcript** and list every stated fact under the form's sections (`references/form-sections.md`).
+4. **Write "What brings you here?" first** (`reason`): second person, motivation only, no product.
+5. **Fill the sections in form order.** `TBC` for each fact that should be known but was not said. Leave a field out when it does not apply.
+6. **Section 07 "seeking"**: `Yes` for each cover the client asked to have reviewed, `NotYet` for any they ruled out. This is the form's record of the scope of advice.
+7. **Needs (Section 07) and budget (Section 08)**: only figures actually stated in the meeting. Never build a needs analysis to fill the boxes.
+8. **Things the form has no box for** (Will / Power of Attorney, super balances, goals, extra rows): short lines in General notes (Section 09).
+9. **Build** with the tooling below. Read the JSON report: every `TBC`, every total left blank, every warning.
+10. **Run the checks** below, including looking at the rendered pages.
+11. **Hand over**: the file path, every `TBC` in plain words, totals left blank, contradictions between the transcript, the notes and the client file, and any fact the SOA must also carry (for example "Will in place: Yes"). End with the version line (firm-rules §10.2). In a Stage 1-3 run, continue to `soa-notes` and hand over once at the end.
 
 ## Hard rules
 
-- **Never invent a fact.** If it should be known but was not said, write `TBC`. `TBC` (highlighted) is the firm's Fact Find Process and the builder's house practice for a missing client fact, so it is kept here in place of the firm-wide `[ADVISER TO CONFIRM]` (house practice, Q-SH-3). Use `[ADVISER TO CONFIRM]` only for an adviser decision, which a fact find should rarely need.
-- **Second person** for "Why are you seeking advice", "Your story", goals and scope: "[CLIENT_1] and [CLIENT_2], you wish to review...".
-- **Why are you seeking advice = the client's motivation only.** No product, no insurer as the answer, no "top up", no "cancel".
-- **Goals: one broad goal per client.** No insurer names, no product, no exclusion acknowledgements. Example of the form: "Review Income protection coverage and implement a cost effective strategy moving forward in line with 70% of your income." | Short Term | [AMOUNT] per month | High.
-- **Goal row values** (default, Q-FF-15): Timeframe `Short Term`, `Medium Term` or `Long Term`. Priority `High`, `Medium` or `Low`. Amount per month for income protection, lump sum for other cover, `TBC` if not set.
-- **Scope: list the advice areas, never the outcome.** Right: "Review of your income protection insurance." / "Implement a new cost-effective income protection strategy." Wrong: "Implementation of new [INSURER_A] [PRODUCT] cover of [AMOUNT] per month" / "Cancellation of your [INSURER_B] policy".
-- **Dates of birth:** `5 June 1982 (44)`. The bracket is the age as at the meeting date (Date Completed) (default, Q-FF-8).
-- **Addresses:** `STREET` on one line, then `SUBURB STATE POSTCODE`, in capitals.
-- **Money:** `$270,000`. Whole dollars, comma thousands, `$` sign, nothing after the number in an amount cell.
-- **Income and expenses are annual and gross** in every income and expense table. One total per table, covering all owners (default, Q-FF-4).
-- **Never write a Total row** when the builder is used. It adds totals itself. Without the builder, add the Total row yourself and check it.
-- **Health status is `Good`** unless a condition was disclosed, as the firm's Fact Find Process says (default, Q-FF-5).
-- **Never copy facts from another client's fact find**, including the master's origin client and any previous case.
-- **Never write into the client file in SharePoint**, and never overwrite the client-file copy of a fact find (default, Q-FF-13).
-- **Document only.** Nothing is written to the app's client tables or database (default, Q-FF-16).
+- **Never invent a fact.** If it should be known but was not said, write `TBC` (the filler highlights it yellow). `[ADVISER TO CONFIRM]` only for an adviser decision.
+- **"What brings you here?" = the client's motivation only**, second person ("Jane and John, you would like to review..."). No product, no insurer, no "top up", "replace", "switch", "cancel".
+- **"What would you want your insurance to do?"** is the client's own aim in everyday words, never the adviser's recommended cover or amount.
+- **Section 07 needs boxes**: stated figures only. A blank box is better than a made-up one.
+- **Never fill**: declaration ticks, signatures, signing dates (the client does these), the logo buttons. The filler refuses them.
+- **Never anything about a Tax File Number**, and no bank, card, Medicare or licence numbers (firm rule). The filler refuses text that mentions a TFN.
+- **Dates of birth:** `5 June 1982 (44)`, age as at the meeting date (default, Q-FF-8).
+- **Home address:** `STREET\nSUBURB STATE POSTCODE`, capitals. The field is one line, so it prints as `STREET, SUBURB STATE POSTCODE`.
+- **Money:** `$270,000`, whole dollars. It prints as `270,000` under the form's ($) headings. Income annual gross per client; living expenses **monthly** (the form asks monthly); debt repayments monthly; premiums annual. Never give a total: the filler adds them.
+- **Never copy facts from another client's fact find.**
+- **Never write into SharePoint**, and never overwrite the client-file copy (default, Q-FF-13). The filler refuses an output path inside the SharePoint library.
+- **Document only.** Nothing is written to the app's client tables (default, Q-FF-16).
 - Australian spelling. AUD.
 
 ## Decision rules
 
 | IF | THEN |
 |---|---|
-| A fact should be known but was not said | `TBC` in the cell (highlighted yellow). |
-| A whole section was not discussed | Tick **Not disclosed** for that section; leave its table empty (default, Q-FF-11). |
-| The client confirmed the section does not apply (for example no dependants) | Tick **Not applicable** (default, Q-FF-11). |
-| Single client | One name in `clients`. Partner column dropped from every per-client table. Partner signatory columns dropped. |
-| Couple | Per-client tables are `label | client 1 | client 2`. Column headers are the preferred first names. |
-| A condition was disclosed | Health status states it (condition, medication, when diagnosed, whether controlled). Not `Good`. |
-| Nothing was said about health | `Good` (default, Q-FF-5). |
-| Nothing was said about incomplete information | `None` (default, Q-FF-6). |
-| Nothing was said about adviser expertise | `Yes` (default, Q-FF-6). |
-| An amount was given monthly or net | Convert it to annual gross where the conversion is plain arithmetic from stated facts (for example monthly x 12). If gross cannot be worked out from what was said, write the amount as stated and name it in the handover. Never put the frequency in the amount cell (default, Q-FF-4). |
-| An amount is unknown | `TBC`. Note: one non-number in an amount column means the builder writes no Total. Tell Tristan which totals are missing. |
-| The SOA already exists (written with or before this fact find) | Scope of advice summary = the SOA Executive summary "Why you are seeking advice" paragraphs, **word for word**. Agreed scope = the SOA "Scope of our advice → Included" bullets, **word for word** (default, Q-FF-3). |
-| No SOA yet (normal Stage 2) | Scope of advice = the "Why are you seeking advice" text. Agreed scope = the advice areas agreed in the meeting, as areas, not outcomes. When the SOA is later built, the fact find copy is updated to the SOA wording as part of the SOA build, and Tristan is told (default, Q-FF-3). |
-| Agreed scope is filled | Start with the fixed lead-in, then the fixed bullet `Review of your personal risk insurance needs: `, then the agreed areas (default, Q-FF-2). |
-| Review client with a previous signed fact find | Build from the transcript on the current master. Use the previous fact find only as known facts (and only if Tristan named the folder or asked). Fill each section's "Any changes" box with what changed, or `No change` where the client confirmed nothing changed (default, Q-FF-7). |
-| The master's adviser signatory names another adviser | The adviser is Tristan Biro (see `../_shared/firm-settings.md` §3). Correct the adviser signatory by hand after building and say so in the handover (default, Q-FF-1). |
-| The paraplanner has already corrected the fact find in the client file | Do not overwrite it. The client-file copy is the record (default, Q-FF-13). |
-| Transcript and Initial Meeting Notes differ | The transcript wins. Report it. |
-| Transcript and older client file differ | The meeting wins. Report it. |
+| A fact should be known but was not said | `TBC`. |
+| A field does not apply (no postal address, no dependants) | Leave it out; the box stays blank. |
+| Single client | One name in `clients`; one value per per-client list. Client 2 columns stay blank and the Client 2 authority page (page 20) is removed. |
+| Health discussed, nothing disclosed | `conditions`: `No conditions disclosed`. |
+| Health not discussed | `conditions`: `TBC`. |
+| A condition was disclosed | `conditions` states it (condition, when, treatment, whether controlled); `medications` lists prescriptions. |
+| An amount was given in another frequency | Convert where it is plain arithmetic from stated facts; otherwise `TBC` and note it in General notes. |
+| A money cell is `TBC` | Its total is left blank. Tell Tristan which totals are missing (the report lists them). |
+| More rows than the form has (5 dependants, 5 debts, 5 assets, 5 policies, 3 super funds) | Extras go in General notes. |
+| Will, Power of Attorney, super balances, goals were discussed | Short lines in General notes, e.g. `Will in place: Yes (2019)`. |
+| The SOA already exists | `reason` = the SOA "Why you are seeking advice" wording, word for word (default, Q-FF-3). |
+| Review client with a previous fact find | Build from the transcript on the current form; use the old one only as known facts. Say what changed in General notes. |
+| Transcript and Initial Meeting Notes differ | Transcript wins. Report it. |
+| Transcript and older client file differ | Meeting wins. Report it. |
 
 ## Output
 
-**One Word document** on the 2026 master, plus a PDF where the tooling can make one. A failed PDF is a warning; the `.docx` is the deliverable.
+**One fillable PDF** (the filled form stays editable, so Tristan or the client can correct it).
 
-File name: `<yyyy.MM.dd> - <Short> - Fact Find.docx`, where `<Short>` is the firm's short client name (firm-settings §9, for example `Citizen J&J`). The date stamp is the build date (default, Q-FF-9).
+File name: `<yyyy.MM.dd> - <Short> - Fact Find.pdf`, `<Short>` per firm-settings §9 (e.g. `Citizen J&J`). Date stamp = build date (default, Q-FF-9).
 
-Where it goes: the case folder `2. Compliance docs (SOA, ROA, EO & Fact Find)/`, in the layout set out in `../meeting-notes/SKILL.md` and firm-settings §8. Never into SharePoint; Tristan or the paraplanner moves the folder across.
+Where it goes: the case folder `2. Compliance docs (SOA, ROA, EO & Fact Find)/` (layout in `../meeting-notes/SKILL.md`). Never into SharePoint.
 
-Structure: the master's sections in the master's order. Section list, data keys, row labels and what goes in each: `references/form-sections.md`.
+### Tooling
 
-### Tooling (optional)
+`python -E -P -X utf8 server/scripts/fill_fact_find_pdf.py <data.json> <out.pdf>` (the `-E -P` flags matter on this machine; plain `-I` hides pymupdf). The JSON shape is the script's docstring and `references/json-schema.md`. It fills the named fields, works out the totals the form's Acrobat scripts would, highlights `TBC`, ticks the Section 07 Yes / Not yet choices, sets the ranking drop-downs, pre-fills the declaration names and the authority pages' name, DOB and address, and prints a JSON report. In a Stage 1-3 run, `server/scripts/prep-soa-case.ps1` calls it. The Workbench's Fact Find step calls it too.
 
-On the repo machine: `python server/scripts/generate_fact_find.py <data.json> <out.docx>`. It opens the master, finds each table by the Heading 1 / Heading 2 above it, rebuilds rows from the JSON, adds totals, highlights `TBC`, ticks boxes, fills the cover table and client signatories, and drops the partner column for a single client. JSON shape and known limits: `references/json-schema.md`. In a Stage 1-3 run, build through `server/scripts/prep-soa-case.ps1` (see `../meeting-notes/SKILL.md`); to build only the fact find, call the builder directly.
+The old Word builder `generate_fact_find.py` and `Fact Find - master.docx` are kept only for rebuilding an old-form fact find on request.
 
 ## Fixed wording
 
-Exact text. Triggers in `references/house-wording.md`.
-
-- Agreed scope lead-in: `As a result of the agreed subject matter of advice, we have identified the scope of advice to be:` then the bullet `Review of your personal risk insurance needs: ` then one bullet per agreed area (default, Q-FF-2).
 - `TBC` (highlighted yellow).
-- `Not disclosed` (in a cell, when a single item was not disclosed).
-- `Good` (health default), `None` (incomplete information default), `Yes` (adviser expertise default) (default, Q-FF-5, Q-FF-6).
-- `Total` (row label, added by the builder).
-- Advice limitations: the master's own wording, unchanged (default, Q-FF-17).
+- `No conditions disclosed` (health discussed, nothing found).
+- Cover page adviser: `Tristan Biro` (default, Q-FF-1).
 
 ## Checks before handing over
 
-- [ ] Why, story, goals and scope are in the second person.
-- [ ] No insurer, product, "top up", "cancel" or sum insured in Why, goals or scope. Scope lists areas, not outcomes.
-- [ ] One broad goal per client; timeframe, amount and priority filled with the allowed values.
-- [ ] DOBs read `5 June 1982 (44)` with the age as at the meeting date. Addresses are two lines in capitals.
-- [ ] Every amount is `$n,nnn` with nothing after it. Income and expense tables are annual and gross. Totals present for income, expenses, assets and liabilities, or the missing ones are named in the handover.
-- [ ] Every `TBC` is a fact that should be known. Every untouched section has its box ticked.
-- [ ] Single client: no partner column anywhere, no partner signatory.
-- [ ] Cover table: full names joined with `&`, Date Completed filled.
-- [ ] Adviser signatory reads Tristan Biro (default, Q-FF-1).
-- [ ] Read the whole document for any other client's name, address, insurer, policy number or figures (including the XPLAN "Sample client:" debug text). No automatic leak scan unless the master has changed; see firm-rules §1.5 (default, Q-FF-14).
-- [ ] Pages render cleanly (check the PDF).
+- [ ] "What brings you here?" is second person and names no product, insurer, amount or action.
+- [ ] Section 07 Yes / Not yet matches what the client asked to have reviewed.
+- [ ] Needs and budget figures were all stated in the meeting.
+- [ ] DOBs read `5 June 1982 (44)`. Address in capitals.
+- [ ] Income annual, expenses monthly. Totals present, or the missing ones named.
+- [ ] Every `TBC` is a fact that should be known.
+- [ ] No declaration ticks, signatures, signing dates, TFN or account numbers.
+- [ ] Single client: Client 2 blank, 19 pages.
+- [ ] Render and look at every filled page (e.g. pymupdf `get_pixmap`): text fits its box, nothing cut off. Long text in a small box: shorten it or move the detail to General notes.
+- [ ] Read the whole output for any other client's details.
+
+## Known issues in the form itself (not fixed by the skill)
+
+- The footers, and the Authority to disclose wording on pages 19-20, name **"Wealth Adviser"** (the vendor's placeholder) as the party the provider releases information to. Until the firm's own version of the form replaces it, tell Tristan in every handover.
+- The logo spots are empty placeholders.
+- The form has no Agreed scope of advice, goals table, estate planning or adviser expertise boxes.
 
 ## Decisions taken on defaults
 
-Version 1.0.0 applies the default answer to every open question. Tristan's later answers become 1.1 updates. Search this skill for the tag to find each one.
-
-- In this file: Q-FF-1, Q-FF-2, Q-FF-3, Q-FF-4, Q-FF-5, Q-FF-6, Q-FF-7, Q-FF-8, Q-FF-9, Q-FF-10, Q-FF-11, Q-FF-12, Q-FF-13, Q-FF-14, Q-FF-15, Q-FF-16, Q-FF-17.
-- In `references/form-sections.md`, `references/house-wording.md` and `references/json-schema.md`: the same tags where the rule is repeated.
-- Placeholder spelling: `TBC` kept as house practice for client facts (Q-SH-3).
-- The questions and their defaults are in the repo at `skills-draft/_questions/fact-find.md`.
+- Q-FF-1, Q-FF-3, Q-FF-8, Q-FF-9, Q-FF-12, Q-FF-13, Q-FF-16 carry over from version 1.0.0. The others (goal rows, Not applicable boxes, Advice limitations, XPLAN row labels) applied only to the old form.
+- `reason` stays in the second person to match the SOA, although the form's prompt says "in your own words". Open: Tristan to confirm.
+- The SOA build's "fact find scope mirrors SOA scope" rule now maps to `reason` only; the form has no Agreed scope box. Open: Tristan to confirm.

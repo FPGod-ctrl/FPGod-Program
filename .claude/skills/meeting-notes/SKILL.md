@@ -1,6 +1,6 @@
 ---
 name: meeting-notes
-description: Stages 1-3 of the Legacy SOA pipeline. Turns an initial or review meeting transcript into Legacy Risk Advice's Initial Meeting Notes (the "Client Details Summary"), then runs fact-find and soa-notes so one transcript gives the meeting notes, the 2026 Fact Find and the SOA Notes, filed in a case folder under legacy/soa/. Use when Tristan pastes a meeting transcript, or asks for "initial meeting notes", "meeting notes", "the client details summary", "do the notes from this call", "fo up initial meeting notes" or "prep the SOA". Do NOT use for "initial client notes" or "file notes" (a different table document), and never to write the SOA itself.
+description: Stages 1-3 of the Legacy SOA pipeline. Turns an initial or review meeting transcript into Legacy Risk Advice's Initial Meeting Notes (the "Client Details Summary"), then runs fact-find and soa-notes so one transcript gives the meeting notes, the Personal Insurance Fact Find (PDF) and the SOA Notes, filed in a case folder under legacy/soa/. Use when Tristan pastes a meeting transcript, or asks for "initial meeting notes", "meeting notes", "the client details summary", "do the notes from this call", "fo up initial meeting notes" or "prep the SOA". Also use it for "initial client notes", "file notes" or "notes for this client" (including from an enquiry form), never the old Initial Client Notes table. Never use it to write the SOA itself.
 metadata:
   version: 1.0.0
   owner: Legacy Risk Advice
@@ -25,7 +25,7 @@ Firm identity, the client data rule, SharePoint read-only, the email rule, folde
 
 ## When not to use
 
-- "Initial client notes" or "file notes": that is the Initial Client Notes table (label | Client 1 | Client 2). It is out of scope for this skill. Ask Tristan before making one (default, Q-MN-12).
+- "Initial client notes" or "file notes" mean these same Initial Meeting Notes. Never make the Initial Client Notes table (label | Client 1 | Client 2): Tristan retired it permanently on 28 Oct 2026 ("don't ever do the table one ever again").
 - A client-facing follow-up message. That is a different document with a different voice. Never merge the two.
 - The Statement of Advice itself (Stage 4) or the pack (Stage 5). Never start either without Tristan's command.
 
@@ -38,7 +38,7 @@ legacy/soa/<case name>/1. Advice/<YYYY> Advice & Service/
   1. Research, Financials, Medicals, Schedules/      (empty: for the paraplanner)
   2. Compliance docs (SOA, ROA, EO & Fact Find)/
      <First Last> <MONDD> - Initial Meeting Notes.docx + .pdf      (Stage 1, this skill)
-     <yyyy.MM.dd> - <Short> - Fact Find.docx + .pdf                (Stage 2, ../fact-find/)
+     <yyyy.MM.dd> - <Short> - Fact Find.pdf (fillable)             (Stage 2, ../fact-find/)
      <yyyy.MM.dd> - <Short> - SOA Notes.docx + .pdf                (Stage 3, ../soa-notes/)
   3. Signed documents - Implemented Audit/           (empty)
 ```
@@ -76,7 +76,7 @@ Precedence when sources disagree: adviser notes, then the meeting, then older fi
 
 ## Steps
 
-1. **Check the request.** Confirm it is the Client Details Summary, not the Initial Client Notes table. Confirm single or couple. Confirm the meeting date; if it is missing, stop and ask (default, Q-MN-9).
+1. **Check the request.** It is always the Client Details Summary (never the retired table). Confirm single or couple. Confirm the meeting date; if it is missing, stop and ask (default, Q-MN-9).
 2. **Gather known facts** only if Tristan named the client folder or asked for it. Copy files out to a working folder. Read only (default, Q-MN-5).
 3. **Read the whole transcript once** before writing. List every fact the client actually stated.
 4. **Fill the header block** (see Output). Use the formats in `references/house-rules.md` §A.

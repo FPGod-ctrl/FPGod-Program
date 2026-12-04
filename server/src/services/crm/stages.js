@@ -1,46 +1,48 @@
 /**
  * CRM vocabulary: pipeline stages and the kinds of contact that get logged.
  *
- * The stages follow the firm's own XPLAN "Review" thread (SharePoint:
- * Documents & Templates\Threads broken down.xlsx), in its order: research and
- * schedule, make contact, present initial findings / CvC, prepare the fact find,
- * start the SOA, peer review, present the SOA for signing, application and
- * submission checklist, underwriting (and amended terms), then the completion
- * checklist, XPLAN update and welcome letter. `xplan` records which thread tasks
- * each stage covers, so a stage can be checked against the thread.
+ * Tristan's five-stage pipeline (24 Nov 2026). Each stage says what has to
+ * happen for the client to move on (`exit`), which the board and the contact
+ * page show next to the "move on" button:
+ *   1. Initial contact     → moves on when the meeting is booked
+ *   2. Initial meeting     → moves on when the initial meeting is complete
+ *   3. CvC / follow-up sent→ moves on when the client confirms they wish to proceed
+ *   4. Advice documents    → moves on when the documents are signed
+ *   5. Implementation      → ends with cover in force
  *
  * Kept here rather than as a database CHECK so the list can be renamed or
- * reordered without a migration. A contact whose stage is later removed keeps
- * its value and shows as "Unknown stage" until it is moved.
+ * reordered without a migration. LEGACY_STAGE_MAP (and the UPDATE in
+ * schema.sql) moves contacts off the older 10-stage XPLAN thread list.
  */
 export const STAGES = [
-  { key: 'lead', label: 'New lead', open: true,
-    xplan: 'New Prospect — referral or enquiry not yet worked' },
-  { key: 'research', label: 'Research & schedule', open: true,
-    xplan: 'Generate Schedule / Research' },
-  { key: 'initial_meeting', label: 'Initial meeting & CVC', open: true,
-    xplan: 'Make contact with Client; Present Initial findings/CvC' },
-  { key: 'fact_find', label: 'Fact find', open: true,
-    xplan: 'Prepare FF; Present FF for signing & start SOA' },
-  { key: 'soa', label: 'SOA in progress', open: true,
-    xplan: 'SOA being written' },
-  { key: 'peer_review', label: 'Peer review', open: true,
-    xplan: 'Present SOA for peer review' },
-  { key: 'soa_presented', label: 'SOA presented', open: true,
-    xplan: 'Present SOA to client for signing' },
-  { key: 'application', label: 'Application', open: true,
-    xplan: 'Application / Submission Checklist' },
-  { key: 'underwriting', label: 'Underwriting', open: true,
-    xplan: 'Underwriting; Amended Terms' },
-  { key: 'completion', label: 'Completion', open: true,
-    xplan: 'Checklist / update XP; Send welcome letter' },
+  { key: 'initial_contact', label: 'Initial contact', open: true,
+    exit: 'Meeting booked' },
+  { key: 'initial_meeting', label: 'Initial meeting', open: true,
+    exit: 'Initial meeting complete' },
+  { key: 'cvc_sent', label: 'CvC / follow-up sent', open: true,
+    exit: 'Client confirmed they wish to proceed' },
+  { key: 'advice_docs', label: 'Advice documents / SOA', open: true,
+    exit: 'Documents signed' },
+  { key: 'implementation', label: 'Implementation', open: true,
+    exit: 'Cover in force' },
   // Off the board: where a file ends up.
-  { key: 'in_force', label: 'Cover in force', open: false, outcome: 'won',
-    xplan: 'Thread complete — client on the books' },
+  { key: 'in_force', label: 'Cover in force', open: false, outcome: 'won' },
   { key: 'on_hold', label: 'On hold', open: false },
-  { key: 'not_proceeding', label: 'Not proceeding (NPW)', open: false, outcome: 'lost',
-    xplan: 'NPW — not proceeding with' },
+  { key: 'not_proceeding', label: 'Not proceeding (NPW)', open: false, outcome: 'lost' },
 ];
+
+/** Old stage keys (the XPLAN Review thread list) and where they now sit. */
+export const LEGACY_STAGE_MAP = {
+  lead: 'initial_contact',
+  research: 'initial_contact',
+  fact_find: 'advice_docs',
+  soa: 'advice_docs',
+  peer_review: 'advice_docs',
+  soa_presented: 'advice_docs',
+  application: 'implementation',
+  underwriting: 'implementation',
+  completion: 'implementation',
+};
 
 export const STAGE_KEYS = STAGES.map((s) => s.key);
 export const OPEN_STAGE_KEYS = STAGES.filter((s) => s.open).map((s) => s.key);
@@ -62,6 +64,6 @@ export const DIRECTIONS = ['outbound', 'inbound'];
 export const CALL_OUTCOMES = ['Spoke', 'Left voicemail', 'No answer', 'Wrong number'];
 
 // A contact in the pipeline with nothing logged for this long needs a nudge.
-export const STALE_DAYS = 14;
+export const STALE_DAYS = 7;
 
 export const CONTACT_STATUSES = ['prospect', 'active', 'inactive', 'archived'];

@@ -1,0 +1,5 @@
+# NEVER commit saved portal logins, credentials or outputs
+.session/
+.env
+node_modules/
+out/

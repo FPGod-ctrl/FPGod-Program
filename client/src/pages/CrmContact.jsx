@@ -16,6 +16,7 @@ import ActivityComposer from '../components/crm/ActivityComposer.jsx';
 import Timeline from '../components/crm/Timeline.jsx';
 import TasksPanel from '../components/crm/TasksPanel.jsx';
 import SharePointPicker from '../components/crm/SharePointPicker.jsx';
+import PremiumPanel from '../components/crm/PremiumPanel.jsx';
 
 const STATUS_LABEL = { prospect: 'Prospect', active: 'Client', inactive: 'Inactive', archived: 'Archived' };
 
@@ -158,6 +159,14 @@ export default function CrmContact() {
               : `Inside the ${renewalWindow}-day renewal window, so follow-up is due now.`}
           </div>
         )}
+
+        <PremiumPanel
+          contact={c}
+          checklist={data.checklist}
+          transfers={data.transfers}
+          linked={Boolean(data.sharepoint?.exists)}
+          onChanged={load}
+        />
 
         <div className="crm-record">
           <DetailsPanel contact={c} sharepoint={data.sharepoint} meta={meta} legacy={legacy} onSaved={load} />

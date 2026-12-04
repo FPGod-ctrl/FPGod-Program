@@ -7,6 +7,8 @@ import Clients from './pages/Clients.jsx';
 import ClientDetail from './pages/ClientDetail.jsx';
 import Crm from './pages/Crm.jsx';
 import CrmContact from './pages/CrmContact.jsx';
+import CrmStage from './pages/CrmStage.jsx';
+import CrmSummary from './pages/CrmSummary.jsx';
 import PlanGenerator from './pages/PlanGenerator.jsx';
 import Meetings from './pages/Meetings.jsx';
 import GenerateClientProfile from './pages/generate/ClientProfile.jsx';
@@ -18,6 +20,7 @@ import NotFound from './pages/NotFound.jsx';
 import Workbench from './pages/wb/Workbench.jsx';
 import CaseView from './pages/wb/CaseView.jsx';
 import Archive from './pages/Archive.jsx';
+import ClaudeLive from './pages/ClaudeLive.jsx';
 
 export default function App() {
   return (
@@ -29,10 +32,14 @@ export default function App() {
           <Route path="case/:id" element={<CaseView />} />
           {/* Everything before the workbench: off the menu, still reachable. */}
           <Route path="archive" element={<Archive />} />
+          {/* Claude Live: the VS Code Claude chats, streamed live, with a composer. */}
+          <Route path="claude" element={<ClaudeLive />} />
           <Route path="archive/dashboard" element={<Dashboard />} />
           <Route path="tasks" element={<Tasks />} />
           {/* CRM: contacts, logged communication, pipeline; tasks shared with the tracker. */}
           <Route path="crm" element={<Crm />} />
+          <Route path="crm/summary" element={<CrmSummary />} />
+          <Route path="crm/stage/:stage" element={<CrmStage />} />
           <Route path="crm/:id" element={<CrmContact />} />
           <Route path="clients" element={<Clients />} />
           <Route path="clients/:id" element={<ClientDetail />} />

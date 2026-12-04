@@ -6,12 +6,15 @@ import Badge from '../components/ui/Badge.jsx';
 import { Loading } from '../components/ui/Loading.jsx';
 import { useToast } from '../components/ui/Toast.jsx';
 import { initials } from '../lib/format.js';
-import { KIND_META, dayShort, relative, stageTone, tierOf, todayLocal, useCrmMeta } from '../lib/crm.js';
+import { KIND_META, aud, dayShort, relative, stageTone, tierOf, todayLocal, useCrmMeta } from '../lib/crm.js';
 import TierBadge from '../components/crm/TierBadge.jsx';
 import ContactModal from '../components/crm/ContactModal.jsx';
 import ImportModal from '../components/crm/ImportModal.jsx';
 import PipelineBoard from '../components/crm/PipelineBoard.jsx';
 import ActivityFeed from '../components/crm/ActivityFeed.jsx';
+import FromSharePointModal from '../components/crm/FromSharePointModal.jsx';
+import SearchBox from '../components/ui/SearchBox.jsx';
+import { matchesSearch, contactSearchFields } from '../lib/search.js';
 
 const VIEWS = [
   { key: 'contacts', label: 'Contacts' },
@@ -79,6 +82,23 @@ export default function Crm() {
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importable, setImportable] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [fromSp, setFromSp] = useState(false);
+
+  const syncAll = async () => {
+    setSyncing(true);
+    try {
+      const r = await api.post('/crm/sharepoint-sync', {});
+      const k = r.counts;
+      toast(`SharePoint: ${k.ok} checklists read, ${k.unchanged} unchanged, ${k.none} without a checklist, `
+        + `${k.no_folder} with no folder${k.linked ? `, ${k.linked} folders linked` : ''}`, 'success');
+      load();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const load = useCallback(
     () => api.get('/crm/contacts').then((d) => { setData(d); setError(''); }).catch((err) => setError(err.message)),
@@ -97,19 +117,28 @@ export default function Crm() {
   const filters = useMemo(() => filtersFor(stages), [stages]);
   const setView = (v) => setParams(v === 'contacts' ? {} : { view: v });
 
-  const visible = useMemo(() => {
+  // Everyone the pills and dropdowns allow, then whoever the search finds among them.
+  const filtered = useMemo(() => {
     if (!data) return [];
     const f = filters.find((x) => x.key === filter) || filters[0];
-    const needle = q.trim().toLowerCase();
     return data.contacts
       .filter(f.match)
       .filter((c) => !stageFilter
         || (stageFilter === 'none' ? !c.crm_stage : c.crm_stage === stageFilter))
-      .filter((c) => !tierFilter || c.client_tier === tierFilter)
-      .filter((c) => !needle || [c.display_name, c.email, c.phone, c.adviser, c.referral_source]
-        .some((v) => v && String(v).toLowerCase().includes(needle)))
-      .sort(SORTS[sort].fn);
-  }, [data, filters, filter, stageFilter, tierFilter, q, sort]);
+      .filter((c) => !tierFilter || c.client_tier === tierFilter);
+  }, [data, filters, filter, stageFilter, tierFilter]);
+  const visible = useMemo(
+    () => filtered.filter((c) => matchesSearch(q, contactSearchFields(c))).sort(SORTS[sort].fn),
+    [filtered, q, sort]
+  );
+
+  // The board counts the live clients sitting in a pipeline column.
+  const boardLive = useMemo(() => {
+    const open = new Set(stages.filter((x) => x.open).map((x) => x.key));
+    return (data?.contacts || []).filter((c) => c.status !== 'archived' && open.has(c.crm_stage));
+  }, [data, stages]);
+  const boardTotal = boardLive.length;
+  const boardMatches = useMemo(() => boardLive.filter((c) => matchesSearch(q, contactSearchFields(c))).length, [boardLive, q]);
 
   const tallies = useMemo(() => {
     if (!data) return {};
@@ -121,7 +150,7 @@ export default function Crm() {
     setData((d) => ({ ...d, contacts: d.contacts.map((x) => (x.id === c.id ? { ...x, crm_stage: key, crm_stage_changed_at: new Date().toISOString() } : x)) }));
     try {
       await api.patch(`/crm/contacts/${c.id}`, { crm_stage: key });
-      toast(`${c.display_name} → ${stages.find((s) => s.key === key)?.label}`, 'success');
+      toast(`${c.display_name} → ${stages.find((s) => s.key === key)?.label || 'off the pipeline'}`, 'success');
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -138,6 +167,9 @@ export default function Crm() {
   const banner = [
     { label: 'Contacts', value: s.contacts ?? 0 },
     { label: 'In the pipeline', value: s.pipeline ?? 0 },
+    { label: `New business p.a. pipeline (SOA + implementation, ${s.committedCount ?? 0} clients)`, value: aud(s.committedNewBusiness || 0), tone: 'green' },
+    { label: `Total pipeline p.a. (CvC sent + SOA + implementation, ${s.sentOutCount ?? 0} clients)`, value: aud(s.sentOutTotal || 0) },
+    { label: 'Transferred p.a. (pipeline + in force)', value: aud(s.totalTransferred || 0) },
     { label: 'Need attention', value: s.attention ?? 0, tone: s.attention ? 'amber' : '' },
     { label: 'Open tasks', value: s.openTasks ?? 0 },
     { label: 'Overdue', value: s.overdueTasks ?? 0, tone: s.overdueTasks ? 'red' : '' },
@@ -158,6 +190,11 @@ export default function Crm() {
               Import from Task Tracker <span className="pill-count">{importable}</span>
             </button>
           )}
+          <button className="btn" disabled={syncing} onClick={syncAll}
+            title="Links folders by name and reads each client's latest Risk Checklist. SharePoint is only read.">
+            {syncing ? 'Reading SharePoint…' : '⟳ Sync from SharePoint'}
+          </button>
+          <button className="btn" onClick={() => setFromSp(true)}>📁 Add from SharePoint</button>
           <button className="btn primary" onClick={() => setAdding(true)}>+ New contact</button>
         </>}
       />
@@ -223,8 +260,8 @@ export default function Crm() {
                       ))}
                     </div>
                     <div className="crm-search">
-                      <input type="search" placeholder="Search name, phone, email, referrer…" value={q}
-                        onChange={(e) => setQ(e.target.value)} />
+                      <SearchBox value={q} onChange={setQ} placeholder="Search name, phone, email, referrer, task…"
+                        count={visible.length} total={filtered.length} />
                       <select value={tierFilter} onChange={(e) => setTierFilter(e.target.value)} aria-label="Client tier">
                         <option value="">All tiers</option>
                         {(meta?.practice?.tiers || []).map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
@@ -252,6 +289,8 @@ export default function Crm() {
                               <th>Contact</th>
                               <th>Tier</th>
                               <th>Stage</th>
+                              <th className="num" title="Annual premium of Recommended policies on the Risk Checklist">New business p.a.</th>
+                              <th className="num" title="Annual premium of Transfer of Servicing policies on the Risk Checklist">Transferred p.a.</th>
                               <th>Last contact</th>
                               <th>Next task</th>
                               <th>Adviser</th>
@@ -279,11 +318,27 @@ export default function Crm() {
                                   <td>
                                     {c.client_tier ? <TierBadge tier={tierOf(meta, c.client_tier)} /> : <span className="faint">—</span>}
                                   </td>
-                                  <td>
-                                    {c.crm_stage
-                                      ? <Badge tone={stageTone(c.crm_stage)}>{stageLabel(c.crm_stage) || 'Unknown stage'}</Badge>
-                                      : <span className="faint">—</span>}
+                                  <td onClick={(e) => e.stopPropagation()}>
+                                    <select
+                                      className={`stage-select tone-${stageTone(c.crm_stage) || 'none'}`}
+                                      value={c.crm_stage || ''}
+                                      aria-label={`Stage for ${c.display_name}`}
+                                      onChange={(e) => moveStage(c, e.target.value || null)}
+                                    >
+                                      <option value="">Not in the pipeline</option>
+                                      {stages.map((st, i) => (
+                                        <option key={st.key} value={st.key}>{st.open ? `${i + 1}. ` : ''}{st.label}</option>
+                                      ))}
+                                    </select>
                                     {c.crm_thread && <div className="faint small" style={{ marginTop: 3 }}>{c.crm_thread}</div>}
+                                  </td>
+                                  <td className="num">
+                                    {c.new_business_premium != null ? aud(c.new_business_premium) : <span className="faint">—</span>}
+                                    {c.new_business_premium_manual != null && <div className="faint small">by hand</div>}
+                                  </td>
+                                  <td className="num">
+                                    {c.transferred_premium != null ? aud(c.transferred_premium) : <span className="faint">—</span>}
+                                    {c.checklist_warnings > 0 && <div className="crm-warn small" title="See the contact's premium panel">Check checklist</div>}
                                   </td>
                                   <td>
                                     {c.last_contact_at ? (
@@ -322,7 +377,14 @@ export default function Crm() {
             )}
 
             {view === 'pipeline' && stages.length > 0 && (
-              <PipelineBoard stages={stages} contacts={data.contacts} meta={meta} onMove={moveStage} onShowStage={showStage} />
+              <>
+                <div className="search-row">
+                  <SearchBox value={q} onChange={setQ} placeholder="Find a client on the board…"
+                    count={boardMatches} total={boardTotal} />
+                  {q.trim() && <span className="search-note">Other cards are hidden until you clear the search.</span>}
+                </div>
+                <PipelineBoard stages={stages} contacts={data.contacts} meta={meta} query={q} onMove={moveStage} onShowStage={showStage} />
+              </>
             )}
 
             {view === 'activity' && <div className="card card-pad"><ActivityFeed /></div>}
@@ -335,6 +397,13 @@ export default function Crm() {
           meta={meta}
           onClose={() => setAdding(false)}
           onCreated={(c) => { setAdding(false); nav(`/crm/${c.id}`); }}
+        />
+      )}
+      {fromSp && (
+        <FromSharePointModal
+          meta={meta}
+          onClose={() => setFromSp(false)}
+          onCreated={(c) => { setFromSp(false); nav(`/crm/${c.id}`); }}
         />
       )}
       {importing && (

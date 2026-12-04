@@ -37,3 +37,21 @@ export const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+/**
+ * The next document to build for a case, from what exists. `tab` is where it
+ * is generated; `run` means the button can start it straight away.
+ */
+export function nextAction(wb) {
+  const has = wb.has || {};
+  if (!has.transcript && !has.meeting_notes) return { tab: 'notes', label: 'Paste transcript', icon: '📝', run: false };
+  if (!has.meeting_notes) return { tab: 'notes', label: 'Generate Meeting Notes', icon: '✨', run: true };
+  if (!has.fact_find) return { tab: 'ff', label: 'Generate Fact Find', icon: '✨', run: true };
+  if (!has.soa_notes) return { tab: 'brief', label: 'Generate SOA Notes', icon: '✨', run: true };
+  if (!has.soa) return { tab: 'soa', label: 'Draft the SOA', icon: '📄', run: false };
+  if (!has.pack) return { tab: 'pack', label: 'Build SOA pack', icon: '📦', run: false };
+  return { tab: 'files', label: 'All built', icon: '✓', run: false, done: true };
+}
+
+/** URL for an action: the tab, plus run=1 to start the generator on arrival. */
+export const actionHref = (wb, a) => `/case/${wb.id}?tab=${a.tab}${a.run ? '&run=1' : ''}`;

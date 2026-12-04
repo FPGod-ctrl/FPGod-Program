@@ -5,7 +5,10 @@ import path from 'node:path';
 import { env } from '../../config/env.js';
 import { absolutePathOf, walkFiles, listDir, rootAvailable } from '../library/fsGuard.js';
 import { sharepointFiles, caseFiles } from './sources.js';
-import { DOWNLOADS, assertWritable, packNameOf, fullNamesOf, firstNamesOf, adviceYearOf } from './paths.js';
+import { execFile } from 'node:child_process';
+import {
+  DOWNLOADS, REPO_LEGACY, assertWritable, packNameOf, surnamesOf, fullNamesOf, firstNamesOf, adviceYearOf,
+} from './paths.js';
 import { exportPdfs } from './run.js';
 
 /**
@@ -33,7 +36,10 @@ export const SLOTS = [
   { key: 'fsg', label: 'FSG', order: 2 },
   { key: 'fact_find', label: 'Fact Find', order: 3 },
   { key: 'application', label: 'Application Summary', order: 4 },
-  { key: 'letter', label: 'Cancellation / servicing letter', order: 5 },
+  { key: 'letter', label: 'Cancellation letter (firm letter, dated + "cancel")', order: 5 },
+  { key: 'alteration', label: 'Alteration letter (firm letter)', order: 5.1 },
+  { key: 'quote_illustration', label: 'Signed quote illustration (after its alteration letter)', order: 5.2 },
+  { key: 'cosr', label: 'Change of Servicing Rights', order: 5.3 },
   { key: 'form', label: 'Insurer form (only if required)', order: 6 },
   { key: 'pds', label: 'PDS', order: 7 },
   { key: 'final_summary', label: 'FINAL Insurance Summary', order: 8 },
@@ -44,12 +50,16 @@ const SLOT = Object.fromEntries(SLOTS.map((s) => [s.key, s]));
 const INSURERS = ['TAL', 'MetLife', 'Zurich', 'AIA', 'NEOS', 'OnePath', 'MLC', 'ClearView', 'Encompass',
   'Resolution Life', 'BT', 'MLC Life', 'Integrity'];
 
-const README = '0 - READ ME.txt';
+const README = '0 - READ ME.md';
+// Packs built before 27 Oct 2026 wrote a plain-text READ ME; its manifest still counts.
+const OLD_README = '0 - READ ME.txt';
 const MANIFEST_HEADER = 'WORKBENCH FILES';
 const IGNORED = (n) => /^~\$/.test(n) || /^(desktop\.ini|thumbs\.db|\.ds_store)$/i.test(n);
 
 function slotOf(name) {
   const s = name.toLowerCase();
+  // A reduction needs the insurer's signed quote illustration. Other quotes never go in.
+  if (/signed quote|quote illustration/.test(s)) return 'quote_illustration';
   if (/\bquote|quotation/.test(s)) return null;
   if (/soa notes|record of advice|\broa\b/.test(s)) return null;
   if (/risk checklist/.test(s)) return 'risk_checklist';
@@ -58,9 +68,13 @@ function slotOf(name) {
   if (/\bfsg\b|financial services guide/.test(s)) return 'fsg';
   if (/fact ?find/.test(s)) return 'fact_find';
   if (/application ?summary|pre-?fill|applicationsummary/.test(s)) return 'application';
-  if (/cancel|servicing rights|alteration letter/.test(s)) return 'letter';
+  if (/servicing rights/.test(s)) return 'cosr';
+  if (/alteration/.test(s)) return 'alteration';
+  if (/cancel/.test(s)) return 'letter';
   if (/\bpds\b|product disclosure/.test(s)) return 'pds';
-  if (/insurance cover summary|final.*summary|\bcvc\b/.test(s)) return 'final_summary';
+  // Only the single-block FINAL summary is a pack item; the firm's multi-option
+  // Insurance Cover Summary sheets are not.
+  if (/\bfinal\b.*summary|\bcvc\b/.test(s)) return 'final_summary';
   return null;
 }
 
@@ -130,6 +144,10 @@ function packName(slot, file, client) {
     // Not sure whose it is: keep the firm's own name and let Tristan rename it.
     case 'application': return person() ? `${insurerOf(file.name)} Application Summary - Pre-Fill - ${person()}${ext}` : file.name;
     case 'final_summary': return person() ? `FINAL Insurance Summary - ${person()}${ext}` : file.name;
+    case 'letter': return person() ? `${insurerOf(file.name)} Cancellation Letter - ${person()}${ext}` : file.name;
+    case 'alteration': return person() ? `${insurerOf(file.name)} Alteration Letter - ${person()}${ext}` : file.name;
+    case 'quote_illustration': return person() ? `${insurerOf(file.name)} Signed Quote Illustration - ${person()}${ext}` : file.name;
+    case 'cosr': return file.name; // generated with its pack name already
     case 'risk_checklist': return `Risk Checklist - ${who}${ext}`;
     default: return file.name;
   }
@@ -221,6 +239,23 @@ async function downloadsPds() {
   }
 }
 
+/** FINAL Insurance Summaries the cvc-summary skill wrote to Downloads\<Surname(s)> - CvC\. */
+async function downloadsCvc(client) {
+  const dir = `${surnamesOf(client)} - CvC`;
+  try {
+    const names = await fs.readdir(path.join(DOWNLOADS, dir));
+    const out = [];
+    for (const n of names) {
+      if (!/final insurance summary/i.test(n) || !/\.pdf$/i.test(n)) continue;
+      const st = await fs.stat(path.join(DOWNLOADS, dir, n));
+      out.push({ source: 'downloads', name: n, relPath: path.join(dir, n), within: `Downloads\\${dir}\\${n}`, ext: '.pdf', size: st.size, modified: st.mtime, cvc: true });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Suggest a pack from what is in the client's folder: the current year's
  * advice folder first, newest version of each single document, every
@@ -233,7 +268,7 @@ export async function packCandidates(wb, client) {
   const own = await adviserFsgs();
   const others = await otherAdviserSurnames();
   const inYear = (f) => !f.year || f.year >= year - 1;
-  const pool = [...sp.files.filter(inYear), ...repo, ...own, ...(await fsgCandidates()), ...(await downloadsPds())]
+  const pool = [...sp.files.filter(inYear), ...repo, ...own, ...(await fsgCandidates()), ...(await downloadsPds()), ...(await downloadsCvc(client))]
     .filter((f) => PACKABLE.has(f.ext));
 
   const items = pool.map((f) => {
@@ -294,11 +329,17 @@ export async function packCandidates(wb, client) {
       seen.add(k);
       i.include = true;
     });
+  for (const i of items) {
+    if (i.slot === 'final_summary' && i.cvc && personOf(i.name, client).sure) i.include = true;
+    if (i.slot === 'cosr' && i.source === 'repo') i.include = true;
+    if (i.slot === 'letter' && i.ext === '.docx') i.note = i.note || 'Firm letter: the pack copy is dated today and made to say "cancel".';
+    if (i.slot === 'alteration') i.note = i.note || 'Firm alteration letter: copied as is. Put the signed quote illustration straight after it.';
+  }
   items.sort((a, b) => (SLOT[a.slot]?.order ?? 99) - (SLOT[b.slot]?.order ?? 99) || new Date(b.modified) - new Date(a.modified));
 
   return {
     slots: SLOTS,
-    packFolder: `${packNameOf(client)} - SOA Pack`,
+    packFolder: `${surnamesOf(client)} - SOA Pack`,
     downloads: DOWNLOADS,
     adviser: { name: packAdviser(), folder: path.join('legacy', adviserRel()), fsgs: own.length },
     sharepoint: { available: sp.available, linked: sp.linked, missing: sp.missing || false },
@@ -310,7 +351,12 @@ function sourcePath(item) {
   if (item.source === 'sharepoint' || item.source === 'repo') return absolutePathOf(item.source, item.relPath);
   if (item.source === 'downloads') {
     const p = path.resolve(DOWNLOADS, item.relPath);
-    if (path.dirname(p).toLowerCase() !== path.resolve(DOWNLOADS).toLowerCase()) throw new Error('Bad Downloads path');
+    const rel = path.relative(DOWNLOADS, p);
+    const parts = rel.split(path.sep);
+    // A file in Downloads, or in a "<Surname(s)> - CvC" folder directly under it.
+    const ok = !rel.startsWith('..') && !path.isAbsolute(rel)
+      && (parts.length === 1 || (parts.length === 2 && / - CvC$/i.test(parts[0])));
+    if (!ok) throw new Error('Bad Downloads path');
     return p;
   }
   throw new Error(`Unknown source ${item.source}`);
@@ -322,7 +368,18 @@ const sha256 = (p) =>
     createReadStream(p).on('data', (d) => h.update(d)).on('end', () => resolve(h.digest('hex').toUpperCase())).on('error', reject);
   });
 
-const FIRM_DOCS = new Set(['soa', 'fsg', 'fact_find', 'application', 'risk_checklist', 'final_summary']);
+// Plain copies of the firm's own documents (FINAL summaries are generated, letters are edited).
+const FIRM_DOCS = new Set(['soa', 'fsg', 'fact_find', 'application', 'risk_checklist', 'alteration', 'quote_illustration', 'form']);
+
+/** dd/mm/yyyy, the date written on letters. */
+const ddmmyyyy = (d = new Date()) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+
+function runPython(args) {
+  return new Promise((resolve, reject) => {
+    execFile('python', args, { windowsHide: true, timeout: 60000, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } },
+      (err, stdout, stderr) => (err ? reject(new Error(String(stderr || stdout || err.message).trim())) : resolve(String(stdout))));
+  });
+}
 
 const exists = (p) => fs.stat(p).then((s) => s.isFile(), () => false);
 
@@ -332,17 +389,25 @@ async function previousBuild(outDir) {
   try {
     text = await fs.readFile(path.join(outDir, README), 'utf8');
   } catch {
-    return [];
+    try {
+      text = await fs.readFile(path.join(outDir, OLD_README), 'utf8');
+    } catch {
+      return [];
+    }
   }
   const lines = text.split(/\r?\n/);
-  const at = lines.findIndex((l) => l.startsWith(MANIFEST_HEADER));
+  const at = lines.findIndex((l) => l.replace(/^#+\s*/, '').startsWith(MANIFEST_HEADER));
   if (at < 0) return [];
   const out = [];
   for (const l of lines.slice(at + 1)) {
-    const m = /^\s+([0-9A-F]{64})\s{2}(.+?)\s*$/.exec(l);
+    if (!/[0-9A-F]{64}/.test(l)) {
+      if (out.length) break;
+      continue;
+    }
+    const m = /^\s*-?\s*`?([0-9A-F]{64})`?\s{2}(.+?)\s*$/.exec(l);
     if (!m) break;
     // Plain names in this folder only.
-    if (path.basename(m[2]) === m[2] && m[2] !== README && !m[2].startsWith('.')) out.push({ sha256: m[1], name: m[2] });
+    if (path.basename(m[2]) === m[2] && !/^0 - READ ME/i.test(m[2]) && !m[2].startsWith('.')) out.push({ sha256: m[1], name: m[2] });
   }
   return out;
 }
@@ -361,10 +426,22 @@ export async function buildPack(wb, client, { items, makePdfs = true, onStep } =
     }
   }
 
-  const folder = `${packNameOf(client)} - SOA Pack`;
-  const outDir = assertWritable(path.join(DOWNLOADS, folder));
-  await fs.mkdir(outDir, { recursive: true });
+  let folder = `${surnamesOf(client)} - SOA Pack`;
+  let outDir = assertWritable(path.join(DOWNLOADS, folder));
   const review = [];
+  try {
+    await fs.mkdir(outDir, { recursive: true });
+    // A locked folder (open in DocuSign, Explorer preview) fails here, not later.
+    const probe = path.join(outDir, `.wb-${Date.now()}`);
+    await fs.writeFile(probe, '');
+    await fs.unlink(probe);
+  } catch {
+    const d = new Date();
+    folder = `${folder} (rebuilt ${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()})`;
+    outDir = assertWritable(path.join(DOWNLOADS, folder));
+    await fs.mkdir(outDir, { recursive: true });
+    review.push(`The pack folder was locked, so this build went to "${folder}".`);
+  }
 
   // Clear out only what the last build wrote, and only while it is unchanged.
   // Letters, a CvC or anything else added or edited by hand stays put.
@@ -422,7 +499,22 @@ export async function buildPack(wb, client, { items, makePdfs = true, onStep } =
     const b = await sha256(dst);
     if (a !== b) throw new Error(`Hash mismatch copying ${name}`);
     const st = await fs.stat(src);
-    copied.push({ name, group: g, slot: it.slot, source: it.within || it.relPath, sha256: b, srcModified: st.mtime });
+    const entry = { name, group: g, slot: it.slot, source: it.within || it.relPath, sha256: b, srcModified: st.mtime };
+    // Firm cancellation letter: date it and make it say "cancel", on the pack copy only.
+    if (it.slot === 'letter' && ext === '.docx') {
+      onStep?.(`Dating ${name} and making it say "cancel"`);
+      try {
+        await runPython([path.join(REPO_LEGACY, 'packs', 'fix_cancellation_letter.py'), dst, ddmmyyyy(), it.plural ? 'policies' : 'policy']);
+        entry.edited = { original: a, change: `Dated ${ddmmyyyy()}; "amend your records" line replaced with "please cancel"` };
+        entry.sha256 = await sha256(dst);
+      } catch (err) {
+        review.push(`${name}: the date and "cancel" fix did not apply (${err.message.split('\n').pop()}). Open the letter and check it; the SharePoint file was not touched.`);
+      }
+    } else if (it.slot === 'letter') {
+      review.push(`${name} is not a Word file, so it could not be dated or made to say "cancel". Use the firm's .docx letter.`);
+    }
+    if (it.slot === 'cosr') entry.generated = 'Filled from the house Change of Servicing Rights template';
+    copied.push(entry);
 
     // Review lines that hang off a single item.
     if (it.slot === 'fsg' && !(it.source === 'repo' && isAdviserFile(it.relPath))) {
@@ -481,42 +573,91 @@ export async function buildPack(wb, client, { items, makePdfs = true, onStep } =
   const written = new Set([README, ...copied.map((c) => c.name), ...pdfs.map((p) => p.name)].map((n) => n.toLowerCase()));
   const extras = [];
   for (const e of await fs.readdir(outDir, { withFileTypes: true })) {
-    if (e.isFile() && !IGNORED(e.name) && !written.has(e.name.toLowerCase())) extras.push(e.name);
+    if (e.isFile() && !IGNORED(e.name) && !/^0 - READ ME/i.test(e.name) && !written.has(e.name.toLowerCase())) extras.push(e.name);
   }
   extras.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   for (const x of extras) {
     review.push(`Extra file in the pack folder, not written by this build: ${x}. It was left as it is; check it belongs in the pack and that its number fits.`);
   }
 
-  review.push('Generated items are not built here: cancellation / alteration letters, Change of Servicing Rights and the FINAL Insurance Summary / CvC. Add them if this advice needs them.');
+  if (!slotsUsed.has('final_summary')) review.push('No FINAL Insurance Summary in the pack. Ask Claude to "do the CvC" for this client if it is needed.');
+  if (slotsUsed.has('alteration') && !slotsUsed.has('quote_illustration')) review.push('An alteration letter is in the pack without the signed quote illustration that goes straight after it.');
+  if (copied.some((c) => c.slot === 'cosr')) review.push('Change of Servicing Rights: the house template names Josh Davidson and an "xxxxxx" adviser code. Check both before sending.');
+  if (slotsUsed.has('pds')) review.push("Check each PDS date against the insurer's website.");
+  review.push(`${packAdviser()} countersigns. If the SOA, Fact Find or Risk Checklist still names Joshua Davidson, swap it on the pack copy with legacy/packs/swap_adviser.py (build-pack exception 3).`);
   review.push('FINAL Insurance Summaries and the Risk Checklist stay OUT of the DocuSign envelope; send the summaries to the clients directly.');
 
   const people = fullNamesOf(client);
+  const numOf = (n) => n.slice(0, 2);
+  const outside = new Set(['final_summary', 'risk_checklist']);
+  const twin = (c) => /\.docx$/i.test(c.name) && [...copied, ...pdfs].some((x) => x.name === c.name.replace(/\.docx$/i, '.pdf'));
+  const contents = [
+    ...copied.map((c) => ({ n: numOf(c.name), name: c.name, env: outside.has(c.slot) ? '**No**' : twin(c) ? 'No (PDF goes in)' : 'Yes' })),
+    ...pdfs.map((p) => ({ n: numOf(p.name), name: `${p.name} (PDF of the Word copy, exported read-only)`, env: /Risk Checklist/i.test(p.name) ? '**No**' : 'Yes' })),
+    ...extras.map((x) => ({ n: numOf(x), name: `${x} (already in the folder; not written by this build)`, env: '?' })),
+  ].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  const firm = copied.filter((c) => FIRM_DOCS.has(c.slot));
+  const edited = copied.filter((c) => c.edited);
+  const generated = copied.filter((c) => c.generated || c.slot === 'final_summary');
   const readme = [
-    `${folder}`,
-    `Built ${new Date().toLocaleString('en-AU')} by the FPGod workbench for ${env.firm.name}.`,
+    `# ${folder.replace(/ - SOA Pack.*$/, '')} - SOA Pack`,
     '',
-    'CONTENTS',
-    ...copied.map((c) => `  ${c.name}`),
-    ...pdfs.map((p) => `  ${p.name}  (PDF of the Word copy, exported read-only)`),
-    ...extras.map((x) => `  ${x}  (already in the folder; not written by this build)`),
+    `Built ${new Date().toLocaleString('en-AU')} for ${env.firm.name}. Adviser: ${packAdviser()}.`,
     '',
-    'DOCUSIGN',
-    `  Signers: ${people.join(', ')}.`,
-    '  Envelope: the numbered documents up to and including the PDS. Leave out the FINAL Insurance Summaries and the Risk Checklist.',
-    '  Signing: the SOA Authority to Proceed (includes commission consent) and each application summary for the life insured named on it.',
+    '## Contents',
     '',
-    'FIRM DOCUMENTS: PLAIN COPIES, SHA-256 MATCHED TO SOURCE',
-    ...copied.filter((c) => FIRM_DOCS.has(c.slot)).map((c) => `  ${c.sha256.slice(0, 16)}  ${c.name}\r\n      from ${c.source}`),
+    '| # | File | In DocuSign envelope |',
+    '|---|---|---|',
+    ...contents.map((c) => `| ${c.n} | ${c.name.replace(/^\d+ - /, '')} | ${c.env} |`),
     '',
-    'REVIEW LIST',
-    ...review.map((r) => `  - ${r}`),
+    '## DocuSign signing routing',
     '',
-    `${MANIFEST_HEADER} (full SHA-256; a rebuild replaces only these, and only while unchanged)`,
-    ...[...copied, ...pdfs].map((c) => `  ${c.sha256}  ${c.name}`),
+    `- **Order 1, in parallel:** ${people.join(', ')}.`,
+    `- **Order 2:** ${packAdviser()} countersigns.`,
+    '',
+    'Envelope: every numbered document up to and including the PDS, PDF only where a .docx twin exists. '
+      + 'FSG, Fact Find and PDS carry no fields. Clients sign the SOA Authority to Proceed, their own application(s) and their own letters. '
+      + 'Leave out the FINAL Insurance Summaries and the Risk Checklist.',
+    '',
+    '## Firm documents: plain copies, SHA-256 matched to source',
+    '',
+    '| File | SHA-256 | Source |',
+    '|---|---|---|',
+    ...firm.map((c) => `| ${c.name} | ${c.sha256} | ${c.source} |`),
+    '',
+    ...(edited.length ? [
+      '## Edited items (not byte-for-byte)',
+      '',
+      '| File | Change | Original hash | Pack copy hash |',
+      '|---|---|---|---|',
+      ...edited.map((c) => `| ${c.name} | ${c.edited.change} | ${c.edited.original} | ${c.sha256} |`),
+      '',
+    ] : []),
+    ...(generated.length ? [
+      '## Generated items',
+      '',
+      ...generated.map((c) => `- ${c.name}: ${c.generated || 'FINAL Insurance Summary from the cvc-summary step'}.`),
+      '',
+    ] : []),
+    '## Review list',
+    '',
+    ...review.map((r) => `- ${r}`),
+    '',
+    `## ${MANIFEST_HEADER}`,
+    '',
+    'Full SHA-256 of what this build wrote. A rebuild replaces only these, and only while unchanged.',
+    '',
+    ...[...copied, ...pdfs].map((c) => `- ${c.sha256}  ${c.name}`),
     '',
   ].join('\r\n');
   await fs.writeFile(assertWritable(path.join(outDir, README)), readme, 'utf8');
+  // The house READ ME also comes as .docx/.pdf (readme_to_docx.py makes both).
+  onStep?.('Writing the READ ME');
+  try {
+    await runPython([path.join(REPO_LEGACY, 'packs', 'readme_to_docx.py'), path.join(outDir, README)]);
+  } catch (err) {
+    review.push(`READ ME .docx/.pdf not made (${err.message.split('\n').pop()}); the .md is there.`);
+  }
 
   // Stamp modified times so Explorer's date sort (newest first) gives READ ME,
   // 01, 02 ... Kept files are re-dated too (contents untouched) so they sit in

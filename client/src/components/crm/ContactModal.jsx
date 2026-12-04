@@ -9,7 +9,7 @@ import { refreshCrmMeta, referralOptions } from '../../lib/crm.js';
 
 const BLANK = {
   first_name: '', last_name: '', partner_first_name: '', partner_last_name: '',
-  email: '', phone: '', crm_stage: 'lead', status: 'prospect', crm_thread: 'New Prospect',
+  email: '', phone: '', crm_stage: 'initial_contact', status: 'prospect', crm_thread: 'New Prospect',
   client_tier: '', next_review_date: '',
   adviser: '', referral_source: '', sharepoint_folder: '', notes: '',
 };

@@ -6,7 +6,7 @@ Version **1.0.0**, 27 October 2026. Owner: Legacy Risk Advice. Approver: Tristan
 
 A set of Claude skills for Legacy Risk Advice, a risk-only advice practice (life, TPD, trauma, income protection) and corporate AR of Synchron Advice. The skills take a client from first meeting to a send-ready SOA pack. They are shared with the team and versioned.
 
-Version 1.0.0 runs every unsettled point on its default answer, tagged `(default, Q-xx-n)` in the text. The questions are in the repo at `skills-draft/QUESTIONS.md`. Each answer Tristan gives becomes a 1.1.x release. Two points have no safe default and stop to ask him: Q-PK-1 and Q-CVC-2.
+Version 1.0.0 runs every unsettled point on its default answer, tagged `(default, Q-xx-n)` in the text. The questions are in the repo at `skills-draft/QUESTIONS.md`. Each answer Tristan gives becomes a 1.1.x release. One point has no safe default and stops to ask him: Q-CVC-2. (Q-PK-1 was answered 1 Dec 2026: Tristan countersigns every pack.)
 
 The pack was written from `FPGOD-SYSTEM-SPEC.md` (27 Oct 2026), which describes the system as it was then. It holds no client data. Keep it that way.
 
@@ -31,14 +31,14 @@ Open questions live outside the skills, in `skills-draft/QUESTIONS.md` (merged) 
 | # | Skill | What it does | Started by | Status |
 |---|---|---|---|---|
 | 1 | `meeting-notes` | From a meeting transcript, writes the Initial Meeting Notes (client details summary). | Adviser pastes a transcript | Live, 1.0.0 |
-| 2 | `fact-find` | Fills the firm's Fact Find from the transcript and notes. Wording mirrors the SOA scope. | After 1, or "do the fact find" | Live, 1.0.0 |
+| 2 | `fact-find` | Fills the Personal Insurance Fact Find (fillable PDF) from the transcript and notes. "What brings you here?" mirrors the SOA. | After 1, or "do the fact find" | Live, 2.0.0 |
 | 3 | `soa-notes` | Writes the SOA Notes: the adviser's strategy and reasons, as a brief for the paraplanner. | After 2, or "prep the SOA" | Live, 1.0.0 |
 | — | *(manual)* | Howard files quotes, research, Risk Checklist and cover summary in the SharePoint client folder. | — | — |
 | 4 | `case-folder-intake` | Copies the client's SharePoint folder out read only, reads every document, and lists inconsistencies. | Before 5–8, or "read X's folder" | Live, 1.0.0 |
 | 5 | `build-soa` | Writes the Statement of Advice by cloning a same-adviser firm SOA and filling it from the case folder. | Only on "build the SOA for X" | Live, 1.0.0 |
 | 6 | `application-details` | Prepares an application details sheet (couple side by side, plus a check-before-lodging list). | "prepare X for an application" | Live, 1.0.0 |
 | 7 | `cvc-summary` | Fills the `CvC ` sheet of the Insurance Cover Summary: the FINAL Insurance Summary per life insured. | "CvC" | Live, 1.0.0 |
-| 8 | `build-pack` | Assembles the send-ready DocuSign SOA pack. Firm documents are copied unchanged. | Only on "build the pack for X" | Live, 1.0.0 |
+| 8 | `build-pack` | Assembles the send-ready DocuSign SOA pack. Firm documents are copied unchanged. | Only on "build the pack for X" | Live, 1.1.0 |
 
 Each skill reads `_shared/firm-rules.md` and `_shared/firm-settings.md` first.
 

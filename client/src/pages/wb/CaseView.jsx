@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import PageHeader from '../../components/PageHeader.jsx';
 import { Loading } from '../../components/ui/Loading.jsx';
@@ -10,8 +10,13 @@ import DocStep from './DocStep.jsx';
 import SoaDraft from './SoaDraft.jsx';
 import PackTab from './PackTab.jsx';
 import { FileRow } from './parts.jsx';
-import { reveal } from './wb.js';
+import SearchBox from '../../components/ui/SearchBox.jsx';
+import { matchesSearch } from '../../lib/search.js';
+import { reveal, nextAction, actionHref } from './wb.js';
 import ClientCheck from './ClientCheck.jsx';
+import AddedFiles from './AddedFiles.jsx';
+import SharePointRead from './SharePointRead.jsx';
+import PeopleFields, { peopleFrom, withoutPartner, toApi } from './PeopleFields.jsx';
 
 const TABS = [
   { key: 'files', label: 'Client files', num: '📁' },
@@ -24,17 +29,28 @@ const TABS = [
 
 const outputsFor = (files, re) => files.filter((f) => re.test(f.name));
 
-function FilesTab({ wb, files, onRefresh }) {
+/** Which generated document a case file is, so it can be rebuilt from its saved data. */
+const KIND_OF = [
+  [/Initial Meeting Notes\.docx$/i, 'cds', 'cds_json'],
+  [/ - Fact Find\.(pdf|docx)$/i, 'ff', 'ff_json'],
+  [/ - SOA Notes\.docx$/i, 'soa-notes', 'soa_notes_json'],
+];
+
+function FilesTab({ wb, files, onRefresh, autoRead, onAutoRead, onCaseChanged }) {
   const [q, setQ] = useState('');
   const toast = useToast();
   if (!files) return <div className="card card-pad"><Loading /></div>;
-  const match = (f) => !q.trim() || `${f.name} ${f.within}`.toLowerCase().includes(q.toLowerCase());
+  const match = (f) => matchesSearch(q, [f.name, f.within]);
   const sp = files.sharepoint;
+  const allFiles = [...files.case.files, ...sp.files];
   const open = (target) => reveal(wb.id, { target }).catch((e) => toast(e.message, 'error'));
   return (
     <div className="stack">
-      <div className="row">
-        <input type="search" placeholder="Filter files…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <AddedFiles wb={wb} onChanged={() => { onRefresh(); onCaseChanged(); }} />
+      <SharePointRead wb={wb} autoRun={autoRead} onDone={onAutoRead} onChanged={onCaseChanged} />
+      <div className="search-row" style={{ marginBottom: 0 }}>
+        <SearchBox value={q} onChange={setQ} placeholder="Search files in the case folder and SharePoint…"
+          count={allFiles.filter(match).length} total={allFiles.length} />
         <button className="btn ghost" onClick={onRefresh}>↻ Refresh</button>
       </div>
       <div className="card card-pad">
@@ -46,8 +62,23 @@ function FilesTab({ wb, files, onRefresh }) {
           <button className="btn sm" onClick={() => open('case-folder')}>📂 Open</button>
         </div>
         {files.case.files.filter(match).length
-          ? <div className="file-list">{files.case.files.filter(match).map((f) => <FileRow key={f.relPath} caseId={wb.id} file={f} />)}</div>
-          : <div className="faint small">Nothing built yet. Start with the Initial Meeting Notes.</div>}
+          ? (
+            <div className="file-list">
+              {files.case.files.filter(match).map((f) => {
+                const k = KIND_OF.find(([re, , col]) => re.test(f.name) && wb[col]);
+                const rebuild = k && (() => api.postStream(`/workbench/cases/${wb.id}/data/${k[1]}`, { data: wb[k[2]] })
+                  .then(() => { toast(`${f.name} rebuilt`, 'success'); onRefresh(); })
+                  .catch((e) => toast(e.message, 'error')));
+                return (
+                  <FileRow
+                    key={f.relPath} caseId={wb.id} file={f}
+                    extra={rebuild && <button className="btn sm ghost" title="Rebuild from the saved data" onClick={rebuild}>↻ Rebuild</button>}
+                  />
+                );
+              })}
+            </div>
+          )
+          : <div className="faint small">{q.trim() && files.case.files.length ? `No case files match “${q.trim()}”.` : 'Nothing built yet. Start with the Initial Meeting Notes.'}</div>}
       </div>
       <div className="card card-pad">
         <div className="row between" style={{ marginBottom: 8 }}>
@@ -60,6 +91,9 @@ function FilesTab({ wb, files, onRefresh }) {
         {!sp.linked && <div className="faint small">Link the client’s SharePoint folder on the Details tab.</div>}
         {sp.linked && !sp.available && <div className="alert amber small">The SharePoint library is not synced to this computer.</div>}
         {sp.missing && <div className="alert red small">No folder called “{sp.folder}” in SharePoint Clients.</div>}
+        {q.trim() && sp.files.length > 0 && !sp.files.filter(match).length && (
+          <div className="faint small">No SharePoint files match “{q.trim()}”.</div>
+        )}
         {sp.files.filter(match).length > 0 && (
           <div className="file-list">{sp.files.filter(match).slice(0, 400).map((f) => <FileRow key={f.relPath} caseId={wb.id} file={f} />)}</div>
         )}
@@ -70,17 +104,17 @@ function FilesTab({ wb, files, onRefresh }) {
 
 function DetailsTab({ wb, onSaved }) {
   const [f, setF] = useState(() => ({
-    first_name: wb.first_name || '', last_name: wb.last_name || '',
-    partner_first_name: wb.partner_first_name || '', partner_last_name: wb.partner_last_name || '',
-    email: wb.email || '', phone: wb.phone || '', adviser: wb.adviser || '', referral_source: wb.referral_source || '',
+    ...peopleFrom(wb),
+    adviser: wb.adviser || '', referral_source: wb.referral_source || '',
     sharepoint_folder: wb.sharepoint_folder || '', adviser_notes: wb.adviser_notes || '',
   }));
+  const [couple, setCouple] = useState(Boolean(wb.partner_first_name || wb.partner_last_name));
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const save = async () => {
     setBusy(true);
-    try { onSaved(await api.patch(`/workbench/cases/${wb.id}`, f)); toast('Saved', 'success'); } catch (e) { toast(e.message, 'error'); }
+    try { onSaved(await api.patch(`/workbench/cases/${wb.id}`, toApi(couple ? f : withoutPartner(f)))); toast('Saved', 'success'); } catch (e) { toast(e.message, 'error'); }
     setBusy(false);
   };
   const archive = async () => {
@@ -91,13 +125,8 @@ function DetailsTab({ wb, onSaved }) {
   return (
     <div className="card card-pad">
       <h3>Client details</h3>
+      <PeopleFields f={f} setF={setF} couple={couple} setCouple={setCouple} />
       <div className="form-grid">
-        <TextInput label="First name" value={f.first_name} onChange={set('first_name')} />
-        <TextInput label="Surname" value={f.last_name} onChange={set('last_name')} />
-        <TextInput label="Partner first name" value={f.partner_first_name} onChange={set('partner_first_name')} />
-        <TextInput label="Partner surname" value={f.partner_last_name} onChange={set('partner_last_name')} />
-        <TextInput label="Mobile" value={f.phone} onChange={set('phone')} />
-        <TextInput label="Email" value={f.email} onChange={set('email')} />
         <TextInput label="Adviser" value={f.adviser} onChange={set('adviser')} />
         <TextInput label="Referred by" value={f.referral_source} onChange={set('referral_source')} />
       </div>
@@ -127,6 +156,9 @@ export default function CaseView() {
   const [look, setLook] = useState(null);
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') || 'notes';
+  const autoRun = params.get('run') === '1';
+  const clearRun = () => setParams({ tab }, { replace: true });
+  const navigate = useNavigate();
   const toast = useToast();
 
   const loadFiles = useCallback(() => api.get(`/workbench/cases/${id}/files`).then(setFiles).catch(() => {}), [id]);
@@ -148,6 +180,7 @@ export default function CaseView() {
     .then((r) => { setWb(r); loadFiles(); loadLook(); toast(folder ? `Linked to ${folder}` : 'SharePoint folder unlinked', 'success'); })
     .catch((e) => toast(e.message, 'error'));
   const existing = Boolean(wb.sharepoint_folder) || look?.existing;
+  const next = nextAction(wb);
   const setStage = (stage) => api.patch(`/workbench/cases/${id}`, { stage }).then(setWb).catch((e) => toast(e.message, 'error'));
   const saveTranscript = () => {
     if ((transcript || '') === (wb.transcript || '') && (meetingDate || '') === (wb.meeting_date || '')) return;
@@ -167,6 +200,7 @@ export default function CaseView() {
         sub={<><Link to="/">Clients</Link> / {wb.case_name}</>}
         actions={(
           <>
+            {wb.sharepoint_folder && <button className="btn" onClick={() => setParams({ tab: 'files', read: '1' })}>📖 Read SharePoint file</button>}
             {wb.sharepoint_folder && <button className="btn" onClick={() => reveal(id, { target: 'sharepoint-folder' })}>📁 SharePoint</button>}
             <button className="btn" onClick={() => reveal(id, { target: 'case-folder' })}>📂 Case folder</button>
           </>
@@ -193,6 +227,11 @@ export default function CaseView() {
           <select value={wb.stage} onChange={(e) => setStage(e.target.value)}>
             {(meta?.stages || []).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
           </select>
+          {!next.done && (
+            <button className="btn accent" onClick={() => navigate(actionHref(wb, next))} title="The next document for this client">
+              Next: {next.icon} {next.label}
+            </button>
+          )}
           <button className={`btn ${tab === 'details' ? 'primary' : ''}`} onClick={() => setParams({ tab: 'details' })}>✎ Details</button>
         </div>
 
@@ -212,7 +251,14 @@ export default function CaseView() {
           ))}
         </div>
 
-        {tab === 'files' && <FilesTab wb={wb} files={files} onRefresh={loadFiles} />}
+        {tab === 'files' && (
+          <FilesTab
+            wb={wb} files={files} onRefresh={loadFiles} onCaseChanged={load}
+            // "read <name>" from the command box lands here with read=1.
+            autoRead={params.get('read') === '1'}
+            onAutoRead={() => setParams({ tab: 'files' }, { replace: true })}
+          />
+        )}
         {tab === 'details' && <DetailsTab key={wb.updated_at} wb={wb} onSaved={(r) => { setWb(r); loadFiles(); loadLook(); }} />}
 
         {tab === 'notes' && (
@@ -221,10 +267,19 @@ export default function CaseView() {
             blurb="Paste the transcript of the initial meeting. The program first checks whether they are an existing client (in the program or with a SharePoint client file). Claude then writes the Client Details Summary in the house style (circumstances only, TBC where something was not said), builds the Word document and PDF, and copies both to Downloads."
             outputs={outputsFor(caseFiles, /Initial Meeting Notes/i)}
             onChanged={refresh}
+            autoRun={autoRun && wb.has.transcript} onAutoRun={clearRun}
           >
             {({ generate, busy }) => (
               <>
-                <ClientCheck result={look} linked={wb.sharepoint_folder} onLink={linkFolder} readSharePoint={meta?.readSharePoint} />
+                <ClientCheck result={look} linked={wb.sharepoint_folder} onLink={linkFolder} readSharePoint={meta?.readSharePoint || wb.has.sharepoint_read} />
+                {wb.has.sharepoint_read && (
+                  <div className="alert green small" style={{ marginBottom: 12 }}>
+                    📖 The SharePoint file you read is used too. <button className="btn ghost sm" onClick={() => setParams({ tab: 'files' })}>See summary</button>
+                  </div>
+                )}
+                <div className="small muted" style={{ marginBottom: 10 }}>
+                  📎 Drag statements, schedules or notes into <button className="btn ghost sm" onClick={() => setParams({ tab: 'files' })}>Client files</button> and they are read with the transcript.
+                </div>
                 <div className="form-grid" style={{ gridTemplateColumns: '220px 1fr' }}>
                   <TextInput label="Meeting date" type="date" value={meetingDate} onChange={(e) => setMeetingDate(e.target.value)} onBlur={saveTranscript} />
                 </div>
@@ -245,6 +300,7 @@ export default function CaseView() {
             blurb="Fills the firm's 2026 Fact Find from the same transcript (and the meeting notes, if built): second-person story and goals, TBC for anything that should be known, DOBs and addresses in house format. Known facts are pulled from the SharePoint folder when one is linked."
             outputs={outputsFor(caseFiles, /Fact Find/i)}
             onChanged={refresh}
+            autoRun={autoRun} onAutoRun={clearRun}
             generateLabel="✨ Generate Fact Find"
           >
             {transcriptNote}
@@ -257,6 +313,7 @@ export default function CaseView() {
             blurb="The draft SOA Notes: the brief to Howard (what to quote, documents to obtain, what is still TBC) plus the SOA notes by section. Undecided points are left as [ADVISER TO CONFIRM]. When it's built, the case moves to “With paraplanner”."
             outputs={outputsFor(caseFiles, /SOA Notes/i)}
             onChanged={refresh}
+            autoRun={autoRun} onAutoRun={clearRun}
             generateLabel="✨ Generate SOA Notes brief"
           >
             {!wb.has.fact_find && <div className="alert amber small" style={{ marginBottom: 12 }}>Tip: build the Fact Find first; the brief lists its TBCs.</div>}

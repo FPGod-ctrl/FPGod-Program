@@ -96,9 +96,10 @@ A replacement is two strategy steps plus a replacement advice block:
 2. A **Cancel** section (D below) for the old policy, "once the new cover is in force".
 3. A **Replacement advice** block for each replaced policy.
 
-Add to the new-cover Risks box (only on replacement): suicide exclusion (`replacement.1`, only
-where Life replaces Life), non-disclosure period (`replacement.2`), continuity
-(`replacement.5`) and do-not-cancel-early (`general.21`). The suicide period is 13 months for every insurer. (default, Q-SOA-4)
+Add to the new-cover Risks box (only on replacement): continuity (`replacement.5`) and do-not-cancel-early
+(`general.21`). Two warnings go in **every** SOA, whatever the cover type and whether new or replacement:
+the 13 Month Suicide Exclusion Risk Warning (`replacement.1`, 13 months, every insurer) and the 3-year
+non-fraudulent non-disclosure risk (`replacement.2`). (Tristan, 2 Nov 2026)
 
 **Replacement advice block.**
 - Existing vs recommended table: insurer, product, owner, covers and sums insured, waiting and

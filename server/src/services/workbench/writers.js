@@ -51,17 +51,66 @@ function requireAi() {
   if (!aiEnabled()) throw new Error('ANTHROPIC_API_KEY is not set, so the writers cannot run.');
 }
 
+const dob = (d) => {
+  if (!d) return '';
+  const x = d instanceof Date ? d : new Date(`${String(d).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(x.getTime())) return '';
+  const now = new Date();
+  const age = now.getFullYear() - x.getFullYear() - (now < new Date(now.getFullYear(), x.getMonth(), x.getDate()) ? 1 : 0);
+  return `${longDate(x)} (${age})`;
+};
+
+/** What the adviser typed in about one person, for the writers to use instead of TBC. */
+function detailsOf(c, prefix) {
+  const g = (k) => c[`${prefix}${k}`];
+  const smoker = g('smoker') === true ? 'Yes' : g('smoker') === false ? 'No' : '';
+  return [
+    g('preferred_name') && `preferred name ${g('preferred_name')}`,
+    dob(g('date_of_birth')) && `DOB ${dob(g('date_of_birth'))}`,
+    g('phone') && `mobile ${g('phone')}`,
+    g('email') && `email ${g('email')}`,
+    g('occupation') && `occupation ${g('occupation')}`,
+    smoker && `smoker ${smoker}`,
+  ].filter(Boolean).join('; ');
+}
+
 function who(client) {
   const names = fullNamesOf(client);
-  return isCouple(client)
-    ? `a couple: ${names[0]} (client 1) and ${names[1]} (client 2)`
-    : `a single client: ${names[0]}`;
+  const d1 = detailsOf(client, '');
+  const d2 = detailsOf(client, 'partner_');
+  const base = isCouple(client)
+    ? `a couple: ${names[0]} (client 1${d1 ? `: ${d1}` : ''}) and ${names[1]} (client 2${d2 ? `: ${d2}` : ''})`
+    : `a single client: ${names[0]}${d1 ? ` (${d1})` : ''}`;
+  return base + (client.address ? `. Address on file: ${client.address}` : '')
+    + '. Details given here were entered by the adviser and are correct; use them rather than TBC.';
 }
 
 const extras = (wb, known) =>
   (wb.statusLine ? `\n\n${wb.statusLine}` : '')
   + (wb.adviser_notes ? `\n\nADVISER NOTES (take precedence over the transcript):\n${wb.adviser_notes}` : '')
+  + (wb.addedText ? `\n\nFILES THE ADVISER ADDED TO THIS CLIENT (statements, schedules, notes; use them for facts, but the meeting wins where they differ):${wb.addedText}` : '')
   + (known ? `\n\nKNOWN FACTS FROM THE CLIENT'S SHAREPOINT FOLDER (older documents; use to fill DOBs, addresses and existing cover, but the meeting wins where they differ):\n${known}` : '');
+
+/**
+ * A short read-out of an existing client's SharePoint file, on Tristan's
+ * command: who they are, what they hold, the last advice and what is open.
+ * Plain Markdown for the screen.
+ */
+export async function summariseClientFile(wb, extract) {
+  requireAi();
+  const system = `You work for ${env.firm.name}, an Australian risk insurance advice practice. `
+    + `Summarise an existing client's file for the adviser (${env.adviser.name}) before a meeting. `
+    + 'Markdown, under 350 words, these headings: **Who**, **Cover held** (insurer, cover type, sum insured, premium, owner/super, as a list), '
+    + '**Last advice** (date and what was recommended), **Key facts** (DOBs, occupations, address, health disclosures), **Open items**. '
+    + 'Only what the documents say. Say which document and date a figure comes from when documents disagree. No advice.';
+  return complete({
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: `Client: ${wb.case_name}.\n\nDOCUMENTS FROM THEIR SHAREPOINT FILE:${extract}` },
+    ],
+    maxTokens: 6000, effort: 'low',
+  });
+}
 
 const GENERAL =
   `You work for ${env.firm.name}, an Australian risk insurance advice practice (life, TPD, trauma, income protection). `
@@ -99,27 +148,28 @@ export async function writeMeetingNotes({ wb, client, notesName, known }) {
   return data;
 }
 
-const FACT_FIND_RULES = `Rules, from the firm's Fact Find Process:
-- "why", "story", goals and scope are written in the SECOND PERSON ("Jane and John, you wish to review...").
-- The fact find is the client's record of what they asked for and must never pre-empt the advice. In "why", "story", goals, "scope" and "scope_items" never name a recommended product, insurer, sum insured or action: no "top up", "replace", "switch", "cancel" or "implement new [insurer] cover".
-- "why" is the client's motivation only (e.g. "You would like to explore alternative options given the cost of your income protection policy.").
-- Goals: one broad goal per client, e.g. ["Jane", "Review your income protection cover and implement a cost-effective strategy in line with 70% of your income.", "Short Term", "$6,000 per month", "High"]. Timeframe Short Term / Medium Term / Long Term; priority High / Medium / Low; no insurer names, no exclusion acknowledgements.
-- "scope_items" list the advice AREAS agreed, not the outcome. Right: "Review of your income protection insurance." / "Implement a new cost-effective income protection strategy." Wrong: "Implementation of new [insurer] cover of $6,000 per month" / "Cancellation of your [insurer] policy".
-- Health status defaults to "Good" unless a condition was disclosed.
-- A fact that should be known but wasn't said is "TBC" (it gets highlighted). A whole section the meeting never touched goes in not_disclosed, or "Not disclosed" in cells.
-- Dates of birth are written "5 June 1982 (44)", the age as at the meeting date. Addresses are STREET on one line, then SUBURB STATE POSTCODE, uppercase.
-- Money is "$270,000". Income and expenses are annual amounts; convert to yearly where you can, otherwise keep the frequency the client gave ("$2,500 per month"). Income, expense, asset and liability totals are added for you; do not add Total rows.
-- For a single client give one name in "clients"; the partner column is dropped.
-- Per-client tables are [label, client1, client2] for a couple and [label, client1] for a single client.`;
+const FACT_FIND_RULES = `Rules for the Personal Insurance Fact Find:
+- Only facts said in the meeting (or in the notes given). Never invent. A fact that should be known but wasn't said is "TBC" (highlighted yellow). Leave a field out entirely when it simply doesn't apply.
+- "reason" (What brings you here?) is the client's motivation only, in the SECOND PERSON ("Jane and John, you would like to review..."). No product, insurer, sum insured or action: no "top up", "replace", "switch", "cancel" or "implement new [insurer] cover".
+- "family" boxes and "keep_or_change" are short plain sentences in the second person. "insurance_purpose" is what the client wants the cover to do, in everyday words, never a product or amount the adviser recommends.
+- "seeking": "Yes" for each cover the client asked to be reviewed, "NotYet" for one they ruled out; omit covers not discussed.
+- "needs": only amounts the client or adviser actually stated in the meeting. Do not build a needs analysis yourself. Totals are added for you; never give a total.
+- Dates of birth "5 June 1982 (44)", age as at the meeting date. Home address "STREET\\nSUBURB STATE POSTCODE", uppercase.
+- Money "$270,000", whole dollars. Income is annual gross per client. Expenses are monthly (the form asks monthly). Debt repayments are per month. Premiums are per year. If only another frequency was given and plain arithmetic converts it, convert; otherwise "TBC" and say so in general_notes.
+- Health: "conditions" says "No conditions disclosed" when health was discussed and nothing came up; "TBC" when it was not discussed. Smoker is "Yes" or "No".
+- Estate planning, super balances and goals have no box on this form: put what was said (e.g. "Will in place: Yes") in general_notes as short lines.
+- More than 5 dependants/debts/assets/policies or 3 super funds: put the extras in general_notes.
+- Never anything about a Tax File Number, and no bank, card, Medicare or licence numbers.
+- For a single client give one name in "clients" and only one value in each per-client list.`;
 
 /** Stage 2: Fact Find data. */
 export async function writeFactFind({ wb, client, known }) {
   requireAi();
-  const schema = await docstringOf('generate_fact_find.py');
-  const system = `${GENERAL}\n\nYou fill the firm's 2026 Fact Find from an initial meeting. `
+  const schema = await docstringOf('fill_fact_find_pdf.py');
+  const system = `${GENERAL}\n\nYou fill the firm's Personal Insurance Fact Find (a fillable PDF) from an initial meeting. `
     + `The document builder reads this JSON:\n${schema}\n\n${FACT_FIND_RULES}`;
-  const user = `Client: ${who(client)}. Preferred names for the column headers: ${JSON.stringify(firstNamesOf(client))}. `
-    + `full_names: ${JSON.stringify(fullNamesOf(client))}. date_completed: "${longDate(wb.meeting_date)}". `
+  const user = `Client: ${who(client)}. clients (preferred names): ${JSON.stringify(firstNamesOf(client))}. `
+    + `full_names: ${JSON.stringify(fullNamesOf(client))}. date: "${longDate(wb.meeting_date)}". `
     + `adviser: ${JSON.stringify(env.adviser.name)}.`
     + (wb.cds_json ? `\n\nINITIAL MEETING NOTES ALREADY WRITTEN:\n${JSON.stringify(wb.cds_json)}` : '')
     + `${extras(wb, known)}\n\nTRANSCRIPT:\n${wb.transcript}`;
@@ -164,4 +214,45 @@ export function soaInstructions(wb, filed) {
   if (wb.adviser_notes) parts.push(`ADVISER NOTES:\n${wb.adviser_notes}`);
   if (filed) parts.push(`DOCUMENTS THE PARAPLANNER FILED (quotes, Risk Checklist, cover summary, research). Reconcile every premium against the quote; commission is disclosed per policy:\n${filed}`);
   return parts.join('\n\n');
+}
+
+const APP_SKILL = path.resolve(REPO_LEGACY, '..', '.claude', 'skills', 'application-details');
+
+/**
+ * The application details sheet data, from the SOA, quotes, fact find and file
+ * notes. The skill's own rules and layout are the spec. Claude runs the
+ * occupation, SOA-vs-quote and replaced-cover checks; the server adds the
+ * birthday, quote-age and NOT FOUND checks itself, by date arithmetic.
+ */
+export async function writeApplicationDetails({ wb, client, sources, lodging }) {
+  requireAi();
+  const [skill, layout] = await Promise.all([
+    readOr(path.join(APP_SKILL, 'SKILL.md')),
+    readOr(path.join(APP_SKILL, 'references', 'sheet-layout.md')),
+  ]);
+  const people = fullNamesOf(client);
+  const system = `${GENERAL}\n\nYou prepare the application details sheet. Follow this skill and layout exactly.\n\n`
+    + `===== SKILL =====\n${skill}\n\n===== LAYOUT =====\n${layout}\n\n`
+    + 'OUTPUT JSON:\n'
+    + '{"stop": null or "why the sheet cannot be finished (e.g. SOA and quote differ: give the cover, both figures)",\n'
+    + ' "insurer": "insurer and product",\n'
+    + ` "people": ${JSON.stringify(people)},\n`
+    + ' "dobs": {"<full name>": "YYYY-MM-DD"},\n'
+    + ' "quotes": [{"number": "...", "date": "YYYY-MM-DD", "insurer": "...", "person": "<full name>", "occupation": "occupation on the quote"}],\n'
+    + ' "checks": ["only the Occupation, SOA vs quote and Existing cover hit lines, in the skill\'s fixed wording"],\n'
+    + ' "sections": [{"title": "Personal", "rows": [["Full name", "<value for person 1>", "<value for person 2>"], ...]}, ...]}\n'
+    + 'Sections in the layout order, every row the layout lists, one value per person in the order of "people". '
+    + 'A fact no document gives is exactly "NOT FOUND - ask client". Bank or card numbers: "see Fact Find / client to provide". '
+    + 'Health rows quote file-note wording word for word with the note\'s date. Do not compute ages or quote ages; the server does.';
+  const user = `Client: ${who(client)}. Expected lodging date: ${lodging}.`
+    + (wb.ff_json ? `\n\nFACT FIND (program):\n${JSON.stringify(wb.ff_json)}` : '')
+    + (wb.soa_notes_json ? `\n\nSOA NOTES:\n${JSON.stringify(wb.soa_notes_json)}` : '')
+    + (wb.soa_markdown ? `\n\nDRAFT SOA (program; the SOA in the client folder wins if both exist):\n${wb.soa_markdown}` : '')
+    + (sources ? `\n\nCLIENT FOLDER DOCUMENTS (SOA, quotes, applications, schedules, file notes):${sources}` : '')
+    + extras(wb, '');
+  const text = await complete({
+    messages: [{ role: 'system', content: system, cache: true }, { role: 'user', content: user }],
+    json: true, maxTokens: 32000, effort: 'medium',
+  });
+  return parse(text, 'application details');
 }

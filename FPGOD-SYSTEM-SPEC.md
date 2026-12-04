@@ -36,7 +36,7 @@ Status at the end of 27 Oct 2026, commit `ce13f9f` on `claude/financial-planning
 | `cvc-summary` | CvC / FINAL Insurance Summary | 4 |
 | `build-pack` | The DocuSign SOA pack, only on Tristan's command | 4 |
 
-Shared facts and rules live in `.claude/skills/_shared/firm-settings.md` and `firm-rules.md`. Every open point runs on its default answer, tagged `(default, Q-xx-n)`. The 155 questions are in `skills-draft/QUESTIONS.md`. Answered so far: Q-SH-1, AR 1313019 (also set as `ADVISER_AR` in `server/.env`). No default, so the skill stops and asks: Q-PK-1 (DocuSign countersigner) and Q-CVC-2 (Yearly Saving across billing frequencies).
+Shared facts and rules live in `.claude/skills/_shared/firm-settings.md` and `firm-rules.md`. Every open point runs on its default answer, tagged `(default, Q-xx-n)`. The 155 questions are in `skills-draft/QUESTIONS.md`. Answered so far: Q-SH-1, AR 1313019 (also set as `ADVISER_AR` in `server/.env`). No default, so the skill stops and asks: Q-CVC-2 (Yearly Saving across billing frequencies). Q-PK-1 answered 1 Dec 2026: Tristan countersigns every pack, and JD-era SOA/FF/Risk Checklists are swapped to him on the pack copy (build-pack 1.1.0, `legacy/packs/swap_adviser.py`).
 
 **Fixes to findings in the parts below:**
 

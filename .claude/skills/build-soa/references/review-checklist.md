@@ -45,8 +45,10 @@ Search the body, headers, footers, text boxes, tables, comments and document pro
       behind keeps the other client's data). Logos are this client's insurers only.
 - [ ] Template errors: `Err:` blocks, `include_schedules Err`, `<:==ImageStorage[n]:>`.
 - [ ] Template description rows under strategy steps are deleted.
-- [ ] Warnings carried from the clone base that do not apply (e.g. a suicide warning on an
-      SOA with no Life replacement). (default, Q-SOA-4)
+- [ ] Warnings carried from the clone base that do not apply. (default, Q-SOA-4)
+- [ ] The 13 Month Suicide Exclusion Risk Warning and the 3-year non-fraudulent non-disclosure
+      risk are both present. They go in every SOA, whatever the cover type, new or replacement.
+      (Tristan, 2 Nov 2026)
 - [ ] XPLAN zero-filled needs table removed.
 - [ ] Leak check (`../../_shared/firm-rules.md` 1.5) run on the finished .docx with the clone
       base client's names, DOBs, address, phone, email, policy numbers and figures, plus a
@@ -90,8 +92,8 @@ Search the body, headers, footers, text boxes, tables, comments and document pro
 - [ ] Alternatives is its own section with both boxes, always present. (default, Q-SOA-20)
 - [ ] Referral disclosure present if referred: dollar amount, wording `[ADVISER TO CONFIRM]`. (default, Q-SOA-9)
 - [ ] Facts confirmed in the fact find (e.g. Will in place) appear in personal details.
-- [ ] If the fact find is produced with the SOA: its scope summary = "Why you are seeking
-      advice" and its agreed scope = Scope Included bullets, word for word.
+- [ ] If the fact find is produced with the SOA: its "What brings you here?" = "Why you are seeking
+      advice", word for word (the Personal Insurance Fact Find has no agreed-scope box; its Section 07 Yes ticks must match the covers in Scope Included).
 
 ## 7. Document
 

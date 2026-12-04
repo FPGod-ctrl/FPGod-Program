@@ -1,0 +1,17 @@
+{
+  "name": "insurer-portals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Assisted browser for insurer adviser portals (Acenda, Zurich/OnePath): you log in, Claude reads and maps the pre-assessment tools. Lodging/applying/signing is blocked.",
+  "scripts": {
+    "login:acenda": "node src/login.mjs acenda",
+    "login:zurich": "node src/login.mjs zurich",
+    "mcp": "node src/mcp.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "playwright": "^1.61.1",
+    "zod": "^3.23.8"
+  }
+}

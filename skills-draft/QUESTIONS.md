@@ -19,7 +19,7 @@ These change the most documents:
 - **Q-FF-1**: Should every fact find name Tristan Biro as the adviser signatory?
 - **Q-MN-1**: Empty sections: delete them with their headings, or keep every template heading?
 - **Q-SN-1**: If the meeting set no sum insured for a cover, what should the brief ask Howard to quote?
-- **Q-PK-1**: In DocuSign, who countersigns the pack: you or Josh Davidson?
+- **Q-PK-1**: In DocuSign, who countersigns the pack: you or Josh Davidson? (answered 1 Dec 2026: Tristan, everything)
 - **Q-PK-2**: Which FSG file goes in the pack, and should it go in while your Part Two shows out-of-date contact details?
 - **Q-CVC-1**: Is "Yearly Premium" the quote's annual premium, or the gross monthly × 12?
 - **Q-CVC-2**: How is "Yearly Saving" worked out when the current policy is billed yearly (or the two are on different frequencies)?
@@ -630,7 +630,7 @@ Options:
 ### Q-PK-1. In DocuSign, who countersigns the pack: you or Josh Davidson?
 **Why it matters:** You are the adviser on every SOA from 23 Oct 2026, but the DocuSign config example and the setup notes still name Josh, and insurer applications stay under Josh. The countersigner is set once in the config and used on every envelope.
 **Default if you don't answer:** No default — must answer. (A) Tristan countersigns everything. (B) Tristan countersigns the SOA; Josh countersigns application items. (C) Josh, as the README says.
-**Your answer:**
+**Your answer:** (A) "I need co-signer on everything to be me" (Tristan, 1 Dec 2026). Answered in build-pack 1.1.0.
 
 ### Q-PK-2. Which FSG file goes in the pack, and should it go in while your Part Two shows out-of-date contact details?
 **Why it matters:** Your folder holds three files: Part 1 v9.1 alone, your Part Two v8.0 alone, and the "FSG Combined 2026" (Part 1 + Part Two). The Part Two shows an old mobile and personal address, and a corrected profile from Synchron is pending.
@@ -720,7 +720,7 @@ Options:
 ### Q-PK-19. If the SOA or Fact Find shows the wrong adviser, flag and continue, or stop the build?
 **Why it matters:** Copy-never-fix means the skill cannot correct it, but sending a pack with the wrong adviser is a compliance risk.
 **Default if you don't answer:** Stop and tell you before building further.
-**Your answer:**
+**Your answer:** If it names Joshua Davidson, swap it to Tristan on the pack copy (legacy/packs/swap_adviser.py) and list it as edited; any other adviser, stop and ask (Tristan, 1 Dec 2026). Answered in build-pack 1.1.0.
 
 ### Q-PK-20. Is the Risk Checklist signed or used by anyone, and does it need hash proof like the firm documents?
 **Why it matters:** It sits last and outside the envelope, so its purpose in the pack (file record, your review) decides whether it needs a PDF and hash.

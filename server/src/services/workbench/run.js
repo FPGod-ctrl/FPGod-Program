@@ -41,10 +41,18 @@ export async function buildMeetingNotes(jsonPath, outPath) {
   return outPath;
 }
 
+/**
+ * Fill the Personal Insurance Fact Find (fillable PDF). Returns the filler's
+ * report: { out, clients, fields_filled, tbc[], totals_left_blank[], warnings[] }.
+ */
 export async function buildFactFind(jsonPath, outPath) {
   assertWritable(outPath);
-  await run('python', [path.join(SCRIPTS, 'generate_fact_find.py'), jsonPath, outPath]);
-  return outPath;
+  const out = await run('python', ['-E', '-P', '-X', 'utf8', path.join(SCRIPTS, 'fill_fact_find_pdf.py'), jsonPath, outPath]);
+  try {
+    return JSON.parse(out);
+  } catch {
+    return { out: outPath, warnings: [] };
+  }
 }
 
 export async function buildSoaNotes(jsonPath, outPath) {
@@ -84,4 +92,15 @@ export function reveal(absPath, { isDir = false } = {}) {
   if (process.platform !== 'win32') return;
   const args = isDir ? [absPath] : [`/select,${absPath}`];
   execFile('explorer.exe', args, { windowsHide: false }, () => {});
+}
+
+/** Fill a copy of the Change of Servicing Rights template (data file names the copy). */
+export async function fillCosr(jsonPath) {
+  await run('python', [path.join(SCRIPTS, 'fill_cosr.py'), jsonPath]);
+}
+
+export async function buildApplicationDetails(jsonPath, outPath) {
+  assertWritable(outPath);
+  await run('python', [path.join(SCRIPTS, 'build_application_details.py'), jsonPath, outPath]);
+  return outPath;
 }

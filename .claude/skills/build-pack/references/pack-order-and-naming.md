@@ -17,7 +17,7 @@ into DocuSign. Names, numbers and dates must all give the same order.
 | next | `<Insurer> Signed Quote Illustration - <Full Name>.pdf`, directly after its alteration letter (reduction only) | Advice is a reduction | Yes, signing item (default, Q-PK-7) | Plain copy |
 | next | Insurer form (e.g. rollover authority) | Only when required | Yes | Copy of the insurer's form, filled if needed (default, Q-PK-10) |
 | next | PDS for each recommended product | Always for recommended products | Yes, no fields (default, Q-PK-3) | Copy of the current PDS (default, Q-PK-11) |
-| next | `FINAL Insurance Summary - <First Last>.pdf`, one per life insured | When made | **No**. Adviser sends to clients directly. | From `cvc-summary` |
+| next | `FINAL Insurance Summary - <First Last>.pdf`, one per life insured | Always (Tristan, 2 Nov 2026) | **No**. Adviser sends to clients directly. | From `cvc-summary` |
 | last | `Risk Checklist - <pack name>` (+ PDF if Word-only) | Always | **No** | Plain copy, hashed (default, Q-PK-20) |
 
 ## Never included

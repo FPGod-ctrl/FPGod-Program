@@ -1,0 +1,527 @@
+[
+ {
+  "slug": "01-what-we-see",
+  "title": "01 What we see most",
+  "slides": [
+   {
+    "type": "cover",
+    "kicker": "From our client files",
+    "line1": "We reviewed 300+",
+    "line2": "client files.",
+    "sub": "The same six gaps kept showing up. None of them were rare.",
+    "swipe": "Swipe for what we found"
+   },
+   {
+    "type": "point",
+    "kicker": "The most common",
+    "title": "Default cover, sized for someone else.",
+    "bullets": [
+     "Many people had only the automatic cover in their super fund.",
+     "It was often a fraction of their mortgage, let alone their income or family costs."
+    ],
+    "callout": "**Illustrative example:** a couple in their 30s, a $1m home loan, two young kids and about $250k of default cover each.",
+    "source": "Legacy Risk Advice file review, November 2026"
+   },
+   {
+    "type": "point",
+    "kicker": "Life moved on",
+    "title": "The cover stayed where it was set.",
+    "bullets": [
+     "A new baby, a bigger loan, a business buy-in or a pay rise. The policy didn’t know.",
+     "Cover set up years ago often reflected a life that no longer existed."
+    ],
+    "source": "Legacy Risk Advice file review, November 2026"
+   },
+   {
+    "type": "point",
+    "kicker": "Premium creep",
+    "title": "Nobody had checked the price in years.",
+    "bullets": [
+     "Stepped premiums, indexation and insurer rate rises add up quietly.",
+     "Some found comparable cover for much less. Others found their older policy was worth keeping."
+    ],
+    "source": "Legacy Risk Advice file review, November 2026"
+   },
+   {
+    "type": "point",
+    "kicker": "The biggest asset",
+    "title": "Income wasn’t protected.",
+    "bullets": [
+     "Plenty of people had life cover but **no income protection**, or a small amount that hadn’t kept pace with their pay.",
+     "For most working people, future income is worth more than the house."
+    ],
+    "source": "Legacy Risk Advice file review, November 2026"
+   },
+   {
+    "type": "point",
+    "kicker": "Fine print",
+    "title": "The definition didn’t fit the job.",
+    "bullets": [
+     "Professionals and specialists often held TPD on an **”any occupation”** definition.",
+     "That can be a very different test at claim time to **”own occupation”**."
+    ],
+    "source": "Legacy Risk Advice file review, November 2026"
+   },
+   {
+    "type": "point",
+    "kicker": "Where the money goes",
+    "title": "No will. Or one that’s out of date.",
+    "bullets": [
+     "Insurance decides how much money there is. A will and your super nominations help decide where it goes.",
+     "“It’s on the to-do list” came up a lot."
+    ],
+    "source": "Legacy Risk Advice file review, November 2026"
+   },
+   {
+    "type": "takeaway",
+    "title": "Most gaps aren’t dramatic. They’re just unchecked.",
+    "body": "None of these were unusual situations. They were busy people who set something up once and moved on.",
+    "cta": "If it’s been a few years, it may be worth a look."
+   }
+  ]
+ },
+ {
+  "slug": "02-life-changed",
+  "title": "02 Your life changed",
+  "slides": [
+   {
+    "type": "cover",
+    "kicker": "Life events",
+    "line1": "Your life changed.",
+    "line2": "Did your cover?",
+    "sub": "Most policies are set once and left alone. Life isn’t.",
+    "swipe": "Swipe for the moments that matter"
+   },
+   {
+    "type": "point",
+    "kicker": "The trigger",
+    "title": "Five moments worth a review.",
+    "bullets": [
+     "A new baby, or one on the way.",
+     "A new home, a bigger loan or an investment property.",
+     "Buying into a business, finishing training, or a big pay rise."
+    ],
+    "source": "General information only"
+   },
+   {
+    "type": "point",
+    "kicker": "The gap",
+    "title": "Debt grows faster than cover.",
+    "bullets": [
+     "We regularly see loans of $1m to $2m sitting against a few hundred thousand dollars of cover.",
+     "Cover set up as a renter or a trainee rarely fits a homeowner with kids."
+    ],
+    "callout": "**Illustrative example:** loan up from $900k to $2m in five years. Cover unchanged since the first home.",
+    "source": "Legacy Risk Advice file review, November 2026"
+   },
+   {
+    "type": "point",
+    "kicker": "Both of you",
+    "title": "The partner who gets missed.",
+    "bullets": [
+     "Reviews often focus on the higher earner.",
+     "Losing a part-time or stay-at-home parent still costs money: childcare, time off work, help at home."
+    ],
+    "callout": "On parental leave? Some cover types may not be available until you’re back at work. Diarise it.",
+    "source": "General information only"
+   },
+   {
+    "type": "point",
+    "kicker": "Timing",
+    "title": "Earlier is usually easier.",
+    "bullets": [
+     "Insurers assess your health and circumstances when you apply.",
+     "Changes in health can mean loadings or exclusions later, so waiting has its own risk."
+    ],
+    "source": "General information only"
+   },
+   {
+    "type": "check",
+    "kicker": "Your five-minute check",
+    "title": "Since you last looked at your cover, has your:",
+    "items": [
+     "Debt gone up?",
+     "Family grown?",
+     "Income changed?",
+     "Partner’s work changed?",
+     "Job or business changed?"
+    ]
+   },
+   {
+    "type": "takeaway",
+    "title": "Review your cover when your life changes, not just when the bill arrives.",
+    "body": "A yes to any of those questions is a reason to check your cover still fits.",
+    "cta": "Talk to a licensed financial adviser before changing anything."
+   }
+  ]
+ },
+ {
+  "slug": "03-renewal-notice",
+  "title": "03 The renewal notice",
+  "slides": [
+   {
+    "type": "cover",
+    "kicker": "Premiums",
+    "line1": "Your renewal",
+    "line2": "just went up.",
+    "sub": "Don’t just pay it. Don’t just cancel it either.",
+    "swipe": "Swipe for what to check first"
+   },
+   {
+    "type": "point",
+    "kicker": "Why it rises",
+    "title": "Three quiet drivers.",
+    "bullets": [
+     "**Stepped premiums** rise as you age.",
+     "**Indexation** lifts your cover, and premium, each year unless you decline it.",
+     "Insurers can also raise **rates** across a whole product."
+    ],
+    "callout": "Level premiums aren’t fixed either. They can still rise with indexation and rate changes.",
+    "source": "General information only"
+   },
+   {
+    "type": "point",
+    "kicker": "What we see",
+    "title": "Same cover. Very different price.",
+    "bullets": [
+     "Policies left unreviewed for years were often priced well above comparable cover today.",
+     "Sometimes the saving paid for more cover at about the same total cost."
+    ],
+    "source": "Legacy Risk Advice file review, November 2026"
+   },
+   {
+    "type": "point",
+    "kicker": "Careful",
+    "title": "Older isn’t always worse.",
+    "bullets": [
+     "Some older contracts, especially income protection, have features that are **no longer sold**.",
+     "Cheaper can mean giving those up for good."
+    ],
+    "callout": "Sometimes the better move is adjusting the existing policy: less benefit, no indexation, a longer waiting period.",
+    "source": "General information only"
+   },
+   {
+    "type": "point",
+    "kicker": "Never do this",
+    "title": "Don’t cancel first.",
+    "bullets": [
+     "Make sure any new cover is accepted and in force before stopping the old one.",
+     "New cover is assessed on your health today, and can come with new exclusions."
+    ],
+    "callout": "A new policy generally restarts the 13-month suicide exclusion and the 3-year window for non-disclosure.",
+    "source": "General information only"
+   },
+   {
+    "type": "check",
+    "kicker": "Your five-minute check",
+    "title": "Before you renew, ask:",
+    "items": [
+     "Is my premium stepped or level?",
+     "Has indexation pushed my cover past what I need?",
+     "When was this last compared to the market?",
+     "What features would I lose if I changed?",
+     "Is anything excluded that could now be reviewed?"
+    ]
+   },
+   {
+    "type": "takeaway",
+    "title": "A renewal notice is a prompt to review, not a reason to panic.",
+    "body": "The right answer might be keep, adjust, or replace. It depends on what you hold and what you need.",
+    "cta": "Get advice before cancelling anything."
+   }
+  ]
+ },
+ {
+  "slug": "04-income",
+  "title": "04 Your biggest asset",
+  "slides": [
+   {
+    "type": "cover",
+    "kicker": "Income protection",
+    "line1": "Your biggest asset",
+    "line2": "isn’t your house.",
+    "sub": "It’s your ability to earn for the next 20 or 30 years.",
+    "swipe": "Swipe for what to check"
+   },
+   {
+    "type": "point",
+    "kicker": "The maths",
+    "title": "Add up the years.",
+    "bullets": [
+     "$150k a year for 25 years is more than **$3.7m** of future income.",
+     "Most people insure the house and the car. Fewer insure the income that pays for both."
+    ],
+    "source": "General information only"
+   },
+   {
+    "type": "point",
+    "kicker": "What we see",
+    "title": "Missing, or left behind.",
+    "bullets": [
+     "Many people we meet have **no income protection** at all.",
+     "Others hold a small amount set years ago that no longer matches their pay."
+    ],
+    "callout": "**Illustrative example:** income over $300k, cover still around $6k a month from early-career days.",
+    "source": "Legacy Risk Advice file review, November 2026"
+   },
+   {
+    "type": "point",
+    "kicker": "How long it pays",
+    "title": "Two years goes quickly.",
+    "bullets": [
+     "Cover through super or an employer often pays for **2 or 5 years**.",
+     "A serious illness or injury can last much longer than that."
+    ],
+    "callout": "Ask what happens in year three.",
+    "source": "General information only"
+   },
+   {
+    "type": "point",
+    "kicker": "The waiting period",
+    "title": "Match it to your buffers.",
+    "bullets": [
+     "Your sick leave and savings can carry you through the waiting period.",
+     "Some employees, such as many in public hospitals, build up months of sick leave. That can change the right waiting period."
+    ],
+    "source": "General information only"
+   },
+   {
+    "type": "point",
+    "kicker": "Inside or outside super",
+    "title": "Who pays matters.",
+    "bullets": [
+     "Premiums paid personally for income protection are generally tax deductible.",
+     "Inside super, they generally aren’t deductible to you, but they don’t come from your take-home pay."
+    ],
+    "callout": "Check the tax treatment with your accountant or adviser.",
+    "source": "General information only"
+   },
+   {
+    "type": "takeaway",
+    "title": "Protect the thing that pays for everything else.",
+    "body": "Check the amount, how long it pays, and how it treats your income at claim time.",
+    "cta": "Talk to a licensed financial adviser before changing anything."
+   }
+  ]
+ },
+ {
+  "slug": "05-doctors",
+  "title": "05 For doctors and specialists",
+  "slides": [
+   {
+    "type": "cover",
+    "kicker": "Medical and specialist professionals",
+    "line1": "High income.",
+    "line2": "Default cover.",
+    "sub": "One of the most common gaps we see in medical professionals.",
+    "swipe": "Swipe for five things to check"
+   },
+   {
+    "type": "point",
+    "kicker": "The gap",
+    "title": "Cover set up as a trainee.",
+    "bullets": [
+     "Many registrars and new specialists still rely on the **automatic cover** in their super fund.",
+     "Meanwhile income, debt and family have grown several times over."
+    ],
+    "callout": "**Illustrative example:** a new specialist, a $1.8m loan, two toddlers and about $250k of default cover.",
+    "source": "Legacy Risk Advice file review, November 2026"
+   },
+   {
+    "type": "point",
+    "kicker": "Definitions",
+    "title": "“Any occupation” vs “own occupation”.",
+    "bullets": [
+     "TPD through super is generally **any occupation**: unable to work in any job suited to your training.",
+     "**Own occupation** TPD is generally only available outside super."
+    ],
+    "callout": "For a proceduralist or surgeon, the difference can decide a claim.",
+    "source": "Source: Moneysmart (ASIC)"
+   },
+   {
+    "type": "point",
+    "kicker": "Structure",
+    "title": "It doesn’t have to be all or nothing.",
+    "bullets": [
+     "Some insurers let you link cover inside and outside super, so part of the cost can still come from super.",
+     "Trauma cover generally isn’t available through super at all."
+    ],
+    "source": "General information only"
+   },
+   {
+    "type": "point",
+    "kicker": "Income",
+    "title": "Sick leave won’t follow you.",
+    "bullets": [
+     "Public hospital roles can come with months of sick leave.",
+     "Moving into private practice can mean losing that buffer. Your income protection may need to change with it."
+    ],
+    "source": "General information only"
+   },
+   {
+    "type": "check",
+    "kicker": "Your five-minute check",
+    "title": "Ask yourself:",
+    "items": [
+     "Is my TPD any occupation or own occupation?",
+     "Does my cover reflect my income today, or as a trainee?",
+     "Does my income protection pay for 2 years, or to 65?",
+     "Would my sick leave move with me?",
+     "Do I have any trauma cover?"
+    ]
+   },
+   {
+    "type": "takeaway",
+    "title": "You’ve trained for years. Check your cover has kept up.",
+    "body": "The time to understand your definitions is before you need to claim.",
+    "cta": "Talk to a licensed financial adviser before changing anything."
+   }
+  ]
+ },
+ {
+  "slug": "06-before-rollover",
+  "title": "06 Before you roll over",
+  "slides": [
+   {
+    "type": "cover",
+    "kicker": "Super and insurance",
+    "line1": "Before you roll over",
+    "line2": "your super.",
+    "sub": "Tidying up your funds can quietly end your cover.",
+    "swipe": "Swipe for what to check first"
+   },
+   {
+    "type": "point",
+    "kicker": "The risk",
+    "title": "The cover goes with the account.",
+    "bullets": [
+     "Insurance in super is attached to the fund account.",
+     "Close or roll out of that account, and the cover usually ends with it."
+    ],
+    "callout": "Setting up an SMSF? The same applies. New cover first.",
+    "source": "Source: Moneysmart (ASIC)"
+   },
+   {
+    "type": "point",
+    "kicker": "Inactive accounts",
+    "title": "Cover can stop on its own.",
+    "bullets": [
+     "Funds must cancel insurance on accounts with **no contributions for 16 months**, unless you tell them to keep it.",
+     "Changing jobs is a common time for this to happen."
+    ],
+    "source": "Source: Moneysmart (ASIC)"
+   },
+   {
+    "type": "point",
+    "kicker": "Duplicates",
+    "title": "Two funds, two premiums.",
+    "bullets": [
+     "Some people pay for cover in more than one fund without realising.",
+     "Others are relying on cover they don’t have anymore."
+    ],
+    "callout": "Before closing one, check which account holds the better cover. Some medical history may not be re-insurable.",
+    "source": "General information only"
+   },
+   {
+    "type": "point",
+    "kicker": "Opting out",
+    "title": "Saving fees is fine. Being uncovered isn’t.",
+    "bullets": [
+     "We’ve met families who switched off their super insurance to save money, then never replaced it.",
+     "If you opt out, make sure something else is in place first."
+    ],
+    "source": "Legacy Risk Advice file review, November 2026"
+   },
+   {
+    "type": "check",
+    "kicker": "Your five-minute check",
+    "title": "Before you move money, ask:",
+    "items": [
+     "Which account holds my insurance?",
+     "What type and amount of cover is it?",
+     "Will my new fund offer the same, and accept me?",
+     "Is new cover accepted and in force?",
+     "Is my beneficiary nomination current?"
+    ]
+   },
+   {
+    "type": "takeaway",
+    "title": "Consolidate carefully. Cover first, paperwork second.",
+    "body": "Consolidating can be sensible. Just make sure your insurance survives it.",
+    "cta": "If you’re unsure, talk to your fund or a licensed financial adviser."
+   }
+  ]
+ },
+ {
+  "slug": "07-half-the-plan",
+  "title": "07 Insurance is half the plan",
+  "slides": [
+   {
+    "type": "cover",
+    "kicker": "Estate planning",
+    "line1": "Insurance is",
+    "line2": "half the plan.",
+    "sub": "Insurance decides how much. Your will and nominations help decide where it goes.",
+    "swipe": "Swipe for the other half"
+   },
+   {
+    "type": "point",
+    "kicker": "What we see",
+    "title": "“It’s on the to-do list.”",
+    "bullets": [
+     "No will was one of the most common gaps in our files, including in families with young children and big mortgages.",
+     "Others had wills written before kids, before a divorce, or from a kit."
+    ],
+    "source": "Legacy Risk Advice file review, November 2026"
+   },
+   {
+    "type": "point",
+    "kicker": "Super is different",
+    "title": "Your will may not cover your super.",
+    "bullets": [
+     "Super death benefits are paid by the fund trustee, not automatically through your will.",
+     "Without a valid **binding nomination**, the trustee decides who receives it."
+    ],
+    "source": "Source: Moneysmart (ASIC)"
+   },
+   {
+    "type": "point",
+    "kicker": "Policy ownership",
+    "title": "Who owns the policy matters.",
+    "bullets": [
+     "Cover held personally, in super or in a business is paid out in different ways.",
+     "Check that the owner and beneficiary line up with what you actually want."
+    ],
+    "source": "General information only"
+   },
+   {
+    "type": "point",
+    "kicker": "Life changes",
+    "title": "Update after the big moments.",
+    "bullets": [
+     "Marriage, separation, children and blended families can all change who should receive what.",
+     "An old nomination can send money somewhere you no longer intend."
+    ],
+    "source": "General information only"
+   },
+   {
+    "type": "check",
+    "kicker": "Your five-minute check",
+    "title": "Ask yourself:",
+    "items": [
+     "Do I have a current will?",
+     "Has it been updated since my last big life change?",
+     "Is my super nomination binding, and current?",
+     "Who owns each of my policies?",
+     "Have I appointed a guardian for my kids?"
+    ]
+   },
+   {
+    "type": "takeaway",
+    "title": "Get the amount right. Then get the destination right.",
+    "body": "Insurance and estate planning work best together.",
+    "cta": "Speak with an estate planning lawyer and a licensed financial adviser."
+   }
+  ]
+ }
+]

@@ -1,54 +1,48 @@
-# Optional tooling: generate_fact_find.py
+# Tooling: fill_fact_find_pdf.py
 
-Only for the repo machine. The rules in `SKILL.md` apply whatever tooling is used.
+Only on the repo machine. The rules in `SKILL.md` apply whatever tooling is used.
 
 ## Run
 
 ```
-python server/scripts/generate_fact_find.py <data.json> <out.docx> [--master <path>]
+python -E -P -X utf8 server/scripts/fill_fact_find_pdf.py <data.json> <out.pdf> [--master <path>]
 ```
 
-Default master: `legacy/drop/initial-meeting-build/fact-find/templates/Fact Find - master.docx` (gitignored, local only). It is a blanked real 2026 couple fact find, leak-scanned clean. If it is ever rebuilt from another client's fact find, leak-scan it with `server/scripts/leakscan_docx.py` for that client's names, address, phone, email, insurer and figures before use.
+Default master: `legacy/drop/initial-meeting-build/fact-find/templates/Personal Insurance Fact Find - master.pdf` (gitignored, local only; a copy of `SOA Tool\Personal Insurance Fact Find-1.pdf` in SharePoint and of `Desktop\Legacy Files`). The unused wealth form sits beside it as `Client Fact Find - master.pdf`.
 
-Data file: `legacy/file-notes/<slug>-ff.json`. Needs Python with `python-docx` (`pip install --user python-docx` if missing).
+Data file: `legacy/file-notes/<slug>-ff.json`. Needs pymupdf.
 
-## JSON shape (every key optional)
+## JSON shape
 
-Example names replaced with placeholders.
+The full shape, with every key, is the docstring at the top of the script (the Workbench feeds that docstring to its AI writer, so the two never drift). In short:
 
 ```
-clients         ["[CLIENT_1_FIRST]", "[CLIENT_2_FIRST]"]     column headers (preferred names)
-full_names      ["[CLIENT_1_FULL]", "[CLIENT_2_FULL]"]
-date_completed  "22 October 2026"
-why, story, planning_preferences, future_changes          text
-goals           [[for, description, timeframe, amount, priority], ...]
-personal, contact, employment, health, other_cashflow, estate
-                [[label, client1, client2], ...]   ([label, client1] for a single client)
-dependants      [[name, relationship, age, living at home, dependent], ...]
-income, expenses, assets, liabilities   [[description, owner, amount], ...]
-                a Total row is added from the amounts — do not add one
-super           [[plan, policy #, owner, balance, life, tpd, ip, beneficiaries], ...]
-insurance       [[description, owner, life insured, type, cover, premium], ...]
-scope           text for "Scope of advice" (defaults to `why`)
-scope_items     ["...", ...] for "Agreed scope of advice"
-incomplete_info "None"   expertise "Yes"
-not_applicable / not_disclosed   ["dependants", "super", ...] ticks the box
-changes / additional   {"dependants": "text", ...}  "Any changes" / "Additional information" boxes
+clients, full_names, date, adviser, reason
+about{dob,gender,marital_status,country_residence}   contact{home_address,...}   dependants[[name,age,relationship,notes]]
+family{who_relies,worries,insurance_purpose}
+income{salary_wages,self_employment,investment_rental,other}   expenses{total_monthly,essential_monthly,lifestyle_monthly}
+debts[[type,owner,balance,repayment]]   assets[[description,owner,value]]
+work{employment_status,occupation,...}   duties[]   hazardous[]   overseas_travel   work_changes
+health{smoker,height,weight,alcohol,gp}   conditions[]   medications[]   claims_history[]
+policies[[insured,cover_type,sum_insured,insurer,premium,funded_by]]   super_cover[[insured,fund,cover_types,sum_insured]]   keep_or_change
+seeking{life:["Yes","note"],...}   needs{life{...},tpd{...},ip{...},trauma{...}}   budget{annual,max_super,max_personal}   ranking{life:[1,2],...}
+general_notes   authority[{provider,product,reference,member_numbers}, ...]   fields{raw_name: value}
 ```
 
-Text: `"\n"` splits paragraphs; a line starting `"- "` becomes a bullet.
+Per-client values are `[client1, client2]`. Unknown keys stop the run with an error (catches typos).
+
+## Report
+
+Printed as JSON: `fields_filled`, `tbc` (field names), `totals_left_blank`, `warnings` (single-client values ignored, too many rows, text that may overflow).
 
 ## Known limits
 
 | Limit | Effect | What to do |
 |---|---|---|
-| Totals parse only plain amounts (`$`, digits, commas, decimals) | Any "p.a.", "/m", "TBC", "Not disclosed" or "-" in an amount column silently removes that table's Total | Keep amount cells clean; list missing totals in the handover (default, Q-FF-4) |
-| Totals add every row | Monthly and annual amounts in one table are added together | Every income and expense amount annual and gross (default, Q-FF-4) |
-| Totals round to whole dollars | Cents lost | Write whole dollars |
-| Adviser signatory skipped when it names Joshua Davidson | The master's adviser signatory is left as it is | Correct the adviser signatory to Tristan Biro by hand; say so in the handover (default, Q-FF-1) |
-| Agreed scope always gets the fixed first bullet | `Review of your personal risk insurance needs: ` | Expected; it is kept (default, Q-FF-2) |
-| No sections are removed | Unused sections stay with an empty row and unticked box | Tick the box for each untouched section |
-| Bullets take their format from the Advice limitations box | If that box has no numbered paragraph, bullets render plain | Check the PDF |
-| "Sample client:" scrub covers one text node only | A name in a separate run would survive | Read the output for any other client's details in the handover check (default, Q-FF-14) |
-| Data file and .docx are overwritten on rebuild | Hand edits in Word are lost | Rebuild only before hand edits |
-| Combined runner `prep-soa-case.ps1` dates the file with the run date unless `-Date` is passed | The run date is the house stamp (default, Q-FF-9) | Pass `-Date` only when Tristan asks for another date |
+| Fixed rows: 5 dependants, 5 debts, 5 assets, 5 policies, 3 super funds | Extra rows are dropped with a warning | Put them in `general_notes` |
+| `TBC` in a money column | That total is left blank | Name it in the handover |
+| Single-line boxes | Newlines become ", "; very long text is shrunk by the viewer | Keep cells short; detail in the big boxes |
+| Big text boxes do not scroll when printed | Overflowing text is cut off on paper | Check the rendered pages |
+| Totals are written by the filler, not Acrobat | If someone edits a figure in Acrobat later, Acrobat recalculates; other viewers may not | Rebuild from JSON after changes |
+| Money is stored as plain digits | Acrobat's own sums keep working | None |
+| Data file and PDF are overwritten on rebuild | Hand edits in the PDF are lost | Edit the JSON and rebuild |

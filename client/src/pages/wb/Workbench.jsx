@@ -3,8 +3,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import PageHeader from '../../components/PageHeader.jsx';
 import { Loading, Empty } from '../../components/ui/Loading.jsx';
+import SearchBox from '../../components/ui/SearchBox.jsx';
+import { matchesSearch } from '../../lib/search.js';
 import NewClientModal from './NewClientModal.jsx';
-import { STEP_KEYS, relTime, stageLabel } from './wb.js';
+import CommandBar from './CommandBar.jsx';
+import { STEP_KEYS, relTime, stageLabel, nextAction, actionHref } from './wb.js';
 
 function Stat({ label, value, foot, tone }) {
   return (
@@ -43,9 +46,7 @@ export default function Workbench() {
 
   const shown = (cases || []).filter((c) => {
     if (stage && c.stage !== stage) return false;
-    if (!q.trim()) return true;
-    const hay = `${c.display_name} ${c.case_name} ${c.adviser || ''} ${c.sharepoint_folder || ''}`.toLowerCase();
-    return q.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
+    return matchesSearch(q, [c.display_name, c.case_name, c.adviser, c.sharepoint_folder, stageLabel(stages, c.stage)]);
   });
 
   const all = cases || [];
@@ -61,6 +62,7 @@ export default function Workbench() {
         actions={<button className="btn primary" onClick={() => setParams({ new: '1' })}>＋ New client</button>}
       />
       <div className="content">
+        <CommandBar />
         <div className="wb-hero">
           <div>
             <h2>From first meeting to signed pack</h2>
@@ -92,7 +94,8 @@ export default function Workbench() {
         </div>
 
         <div className="wb-toolbar">
-          <input type="search" placeholder="Search clients, advisers, SharePoint folders…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchBox value={q} onChange={setQ} placeholder="Search clients, advisers, SharePoint folders…"
+            count={shown.length} total={stage ? counts[stage] || 0 : (cases || []).length} />
           <label className="row small muted" style={{ gap: 6 }}>
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} style={{ width: 'auto' }} />
             Show archived
@@ -113,6 +116,7 @@ export default function Workbench() {
                   <th>Client</th>
                   <th>Stage</th>
                   <th>Progress</th>
+                  <th>Next</th>
                   <th>Adviser</th>
                   <th>SharePoint</th>
                   <th>Updated</th>
@@ -142,6 +146,20 @@ export default function Workbench() {
                       <div className="wb-dots" title="Notes · Fact find · SOA Notes · SOA · Pack">
                         {STEP_KEYS.map((k) => <span key={k} className={`wb-dot ${c.has?.[k] ? 'on' : ''}`} />)}
                       </div>
+                    </td>
+                    <td>
+                      {(() => {
+                        const a = nextAction(c);
+                        return a.done ? <span className="small faint">✓ All built</span> : (
+                          <button
+                            className="btn sm"
+                            title={a.run ? 'Opens the client and starts it' : 'Opens the step'}
+                            onClick={(e) => { e.stopPropagation(); navigate(actionHref(c, a)); }}
+                          >
+                            {a.icon} {a.label}
+                          </button>
+                        );
+                      })()}
                     </td>
                     <td className="muted">{c.adviser || '—'}</td>
                     <td className="small">{c.sharepoint_folder ? <span title={c.sharepoint_folder}>📁 Linked</span> : <span className="faint">Not linked</span>}</td>

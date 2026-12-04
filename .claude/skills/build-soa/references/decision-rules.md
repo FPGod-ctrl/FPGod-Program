@@ -24,7 +24,7 @@ Never fill a gap from the clone base or from another client's file.
 
 | IF | THEN |
 |---|---|
-| Life | Life features (sum insured, structure, options). Suicide exclusion wording (13 months, every insurer) only on replacement of Life by Life. (default, Q-SOA-4) Inside super: the super bullet in §2; beneficiary only if on file, else `[ADVISER TO CONFIRM]`. (default, Q-SOA-11) |
+| Life | Life features (sum insured, structure, options). Suicide exclusion wording (13 months, every insurer) goes in every SOA, whatever the cover type, new or replacement. (Tristan, 2 Nov 2026) Inside super: the super bullet in §2; beneficiary only if on file, else `[ADVISER TO CONFIRM]`. (default, Q-SOA-11) |
 | TPD | State the definition (own or any occupation). Inside super: any occupation only; own-occupation TPD cannot be held in super for policies from 1 July 2014, so own-occ sits outside super (often SuperLinked). Risk bullet: must satisfy the definition. |
 | Trauma | Always outside super. State the level and options. Risk bullet: diagnosis must meet the policy definition. |
 | Income protection | State monthly benefit, waiting period, benefit period, benefit type. Inside super: restricted benefits and definitions, fewer options. Outside super: premiums generally tax-deductible, benefits taxable. Explain any super-continuance or linked split as on the quote. |

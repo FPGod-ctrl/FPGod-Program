@@ -2,6 +2,15 @@
 
 All changes to the Legacy Risk Advice skill pack. Newest first. Versions follow the scheme in `README.md`.
 
+## build-pack 1.1.0 — 1 December 2026
+
+Tristan: "I need co-signer on everything to be me".
+
+- Q-PK-1 answered: Tristan Biro countersigns every pack, including SOAs first written under Joshua Davidson (JD). READ ME routing, the DocuSign reference, the DocuSign setup README and the Workbench pack builder now name him instead of `[ADVISER TO CONFIRM]`.
+- Q-PK-19 answered: a SOA, Fact Find or Risk Checklist that names JD is swapped to Tristan on the pack copy (new hard-rule exception 3) with the new `legacy/packs/swap_adviser.py soa|ff|rc`, PDF exported from the swapped .docx, listed as edited with both hashes. Any other adviser still stops the build. Insurer applications and CoSR adviser codes are never swapped.
+- FSG is always Tristan's.
+- Q-CVC-2 is now the only question with no default.
+
 ## 1.0.0 — 27 October 2026
 
 Released and installed as the live Claude Code skills, at Tristan's request ("install as live skills").

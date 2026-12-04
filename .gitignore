@@ -80,3 +80,10 @@ legacy/advisers/**/*
 
 # Logo harvest workings: page images taken from client folders.
 legacy/drop/**/.logo-harvest/
+
+# LinkedIn carousel kit: firm logos (from SharePoint), build output, Edge profiles
+legacy/marketing/linkedin-carousels/*.png
+legacy/marketing/linkedin-carousels/out/
+legacy/marketing/linkedin-carousels/edgeprof_*/
+legacy/marketing/linkedin-carousels/*.html
+server/data/daily-scan/

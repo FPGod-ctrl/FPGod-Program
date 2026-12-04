@@ -7,7 +7,7 @@ filed into a case folder laid out like the SharePoint client folder.
 
 Reads from legacy/file-notes/:
   <Slug>-cds.json         Client Details Summary data (generate-client-details-summary.mjs)
-  <Slug>-ff.json          fact find data (generate_fact_find.py)
+  <Slug>-ff.json          fact find data (fill_fact_find_pdf.py, Personal Insurance Fact Find)
   <Slug>-soa-notes.json   SOA Notes / paraplanner brief data (build_soa_notes.py)
 
 Writes legacy/soa/<Client>/1. Advice/<Year> Advice & Service/... (gitignored).
@@ -33,7 +33,7 @@ foreach ($d in $research, $compliance, $signed) { New-Item -ItemType Directory -
 
 $stamp = $Date.ToString('yyyy.MM.dd')
 $cdsOut = Join-Path $compliance "$NotesName - Initial Meeting Notes.docx"
-$ffOut = Join-Path $compliance "$stamp - $Short - Fact Find.docx"
+$ffOut = Join-Path $compliance "$stamp - $Short - Fact Find.pdf"
 $soaOut = Join-Path $compliance "$stamp - $Short - SOA Notes.docx"
 
 Push-Location (Join-Path $root 'server')
@@ -41,7 +41,7 @@ try {
   node scripts/generate-client-details-summary.mjs (Join-Path $notes "$Slug-cds.json") $cdsOut
   if ($LASTEXITCODE) { throw 'Initial meeting notes failed' }
 } finally { Pop-Location }
-python (Join-Path $PSScriptRoot 'generate_fact_find.py') (Join-Path $notes "$Slug-ff.json") $ffOut
+python -E -P -X utf8 (Join-Path $PSScriptRoot 'fill_fact_find_pdf.py') (Join-Path $notes "$Slug-ff.json") $ffOut
 if ($LASTEXITCODE) { throw 'Fact find failed' }
 python (Join-Path $PSScriptRoot 'build_soa_notes.py') (Join-Path $notes "$Slug-soa-notes.json") $soaOut
 if ($LASTEXITCODE) { throw 'SOA Notes failed' }
@@ -52,7 +52,7 @@ $word = New-Object -ComObject Word.Application
 $word.Visible = $false
 $word.DisplayAlerts = 0
 try {
-  foreach ($f in $cdsOut, $ffOut, $soaOut) {
+  foreach ($f in $cdsOut, $soaOut) {   # the fact find is already a PDF
     try {
       $doc = $word.Documents.Open($f, $false, $true)
       $doc.ExportAsFixedFormat([IO.Path]::ChangeExtension($f, '.pdf'), 17)

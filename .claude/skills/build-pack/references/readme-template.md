@@ -31,13 +31,13 @@ PDFs marked "(PDF of the Word copy, exported read-only)" were exported from the 
 ## DocuSign signing routing
 
 - **Order 1, in parallel:** [CLIENT_1 FULL NAME], [CLIENT_2 FULL NAME].
-- **Order 2:** [ADVISER TO CONFIRM] countersigns. (open, Q-PK-1)
+- **Order 2:** Tristan Biro countersigns.
 
 | Person | Signs |
 |---|---|
 | [CLIENT_1] | SOA Authority to Proceed; application 04; cancellation letter 05 |
 | [CLIENT_2] | SOA Authority to Proceed; application <n> |
-| [ADVISER TO CONFIRM] (open, Q-PK-1) | SOA (countersign) |
+| Tristan Biro | SOA (countersign) |
 
 Envelope: every numbered document up to and including the PDS, PDF only where a .docx twin exists.
 FSG, Fact Find and PDS carry no fields. Leave out the FINAL Insurance Summaries and the Risk
@@ -57,6 +57,7 @@ Always the full 64-character SHA-256. (default, Q-PK-18)
 | File | Change | Original hash | Pack copy hash |
 |---|---|---|---|
 | 05 - ... Cancellation Letter ... | Dated <dd/mm/yyyy>; "amend your records" line replaced with "please cancel" | <hash> | <hash> |
+| 01 - Statement of Advice ... | Adviser swapped from Joshua Davidson to Tristan Biro (cover page, sign-off, Authority to Proceed) with swap_adviser.py; PDF exported from the swapped .docx | <hash> | <hash> |
 
 ## Generated items
 
@@ -66,7 +67,7 @@ Always the full 64-character SHA-256. (default, Q-PK-18)
 
 - <one line per item for Tristan to check>
 
-Produced with build-pack 1.0.0, firm-rules <version>, firm-settings <version>, on <d MMMM yyyy>.
+Produced with build-pack 1.1.0, firm-rules <version>, firm-settings <version>, on <d MMMM yyyy>.
 ```
 
 ## Standard review lines (use when they apply)
@@ -75,10 +76,9 @@ Produced with build-pack 1.0.0, firm-rules <version>, firm-settings <version>, o
 - `No Statement of Advice in the pack.`
 - `No FSG in the pack (2026 FSG is the Combined file, Part 1 v9.1 + Part Two v8.0).`
 - `FSG Part Two v8.0 shows out-of-date contact details; corrected profile pending from Synchron.` (always, while that is true) (default, Q-PK-2)
-- `DocuSign countersigner not confirmed. [ADVISER TO CONFIRM]` (open, Q-PK-1)
+- `<document> was written under Joshua Davidson; the adviser was swapped to Tristan Biro on the pack copy. Check the cover page and signature blocks.` (each swapped file)
 - `No Fact Find in the pack.`
 - `No insurer application summaries in the pack.`
-- `No FINAL Insurance Summary yet for <name>. Run cvc-summary if wanted.`
 - `FINAL Insurance Summaries and the Risk Checklist stay OUT of the DocuSign envelope; send the summaries to the clients directly.`
 - `PDF export failed for <file>; the .docx is in the pack (DocuSign accepts .docx).` (default, Q-PK-16)
 - `Two "Final" versions of <document> found; used <file> per Tristan.` or `...; identical hashes, used <file>.` (default, Q-PK-14)

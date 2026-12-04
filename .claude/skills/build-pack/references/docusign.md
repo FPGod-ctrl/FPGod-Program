@@ -9,10 +9,9 @@ Status (22 Oct 2026): script built and dry-run tested. Developer app, config and
 When asked: Claude writes the manifest, runs the dry run, shows Tristan the result, and runs the
 real `draft` only after he approves. (default, Q-PK-6)
 
-Countersigner: not settled. Before any real draft, ask Tristan who countersigns (him for
-everything, him for the SOA and Josh Davidson for applications, or Josh) and confirm the config
-names that person. Until he answers, the READ ME routing shows `[ADVISER TO CONFIRM]` and it is on
-the review list. (open, Q-PK-1)
+Countersigner: **Tristan Biro, on every envelope**, including packs whose SOA was first written
+under Joshua Davidson (JD). Before a real draft, confirm `config.json` `adviser` names Tristan
+Biro; if it names anyone else, stop and tell him. (Tristan, 1 Dec 2026; answers Q-PK-1)
 
 ## Tool
 
@@ -60,8 +59,8 @@ Rules:
 - Subject `<Surname(s)> - Statement of Advice for signing`; message left empty. (default, Q-PK-6)
 - File names use the two-digit numbers (the script's code comment shows `1 - ...`; that is old).
 - Both clients `routingOrder` 1 (parallel). `"adviser": "config"` takes the adviser from config
-  and sets routing order 2. Who the config adviser is: ask Tristan before any real draft; the
-  example config still names Josh Davidson. (open, Q-PK-1)
+  and sets routing order 2. The config adviser is Tristan Biro. (Tristan, 1 Dec 2026; answers
+  Q-PK-1)
 - Tab types: `signHere`, `dateSigned`, `checkbox`, `initialHere`, `fullName`, `text`.
 - PDF tabs: page plus x/y in PDF points from top left (find them with pymupdf).
 - .docx tabs: `anchor` text plus `dx`/`dy`. The anchor must be unique across the whole envelope.

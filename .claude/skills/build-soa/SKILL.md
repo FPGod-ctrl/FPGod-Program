@@ -156,7 +156,7 @@ Full rules in `references/decision-rules.md`.
 | Policy is held inside super | Owner = trustee / member. TPD any-occupation only. No trauma. IP restricted. One risk bullet: premiums reduce the super balance and benefits are paid via the trustee subject to super and tax law. Beneficiary only if on file, else `[ADVISER TO CONFIRM]`. (default, Q-SOA-11) |
 | Policy is held outside super (personal or SuperLink) | Owner = client's name. Personal Life/TPD/Trauma: the not-deductible / tax-free bullet. IP: premiums generally deductible, benefits taxable. (default, Q-SOA-11) |
 | Action is New | New-cover section. Replacement-only wording does not appear. (default, Q-SOA-4) |
-| Action is Replace | New-cover section for the new policy + Replacement advice table + a Cancel step for the old policy. Replacement warnings apply; the 13-month suicide wording only where Life replaces Life, for every insurer. (default, Q-SOA-4) |
+| Action is Replace | New-cover section for the new policy + Replacement advice table + a Cancel step for the old policy. Replacement warnings apply; the 13-month suicide and 3-year non-disclosure warnings go in every SOA regardless. (default, Q-SOA-4) |
 | Action is Retain | "Retain your existing [INSURER_C] [cover] cover" section in house shape. |
 | Action is Cancel (no replacement) | Cancel section (recommendation-sections D) with health-check wording; on the review list for Tristan. (default, Q-SOA-18) |
 | Action is Reduce or Increase existing cover | Alteration section (recommendation-sections E or F); on the review list for Tristan. (default, Q-SOA-18) |

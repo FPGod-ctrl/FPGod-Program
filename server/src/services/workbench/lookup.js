@@ -22,6 +22,11 @@ import { displayName, whoMatchesClient } from '../crm/names.js';
 const FOLDER_TTL_MS = 10 * 60 * 1000;
 let folderCache = { at: 0, names: null };
 
+/** Every SharePoint client folder name (cached). null when SharePoint isn't synced. */
+export async function lookupFolders() {
+  return clientFolders();
+}
+
 async function clientFolders() {
   if (folderCache.names && Date.now() - folderCache.at < FOLDER_TTL_MS) return folderCache.names;
   if (!(await rootAvailable('sharepoint'))) return null;

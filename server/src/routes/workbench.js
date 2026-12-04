@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import multer from 'multer';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import HTMLtoDOCX from 'html-to-docx';
@@ -6,19 +7,27 @@ import { query, withTransaction } from '../config/db.js';
 import { env } from '../config/env.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { badRequest, notFound } from '../utils/httpError.js';
-import { absolutePathOf } from '../services/library/fsGuard.js';
-import { displayName } from '../services/crm/names.js';
+import { absolutePathOf, readFileBuffer } from '../services/library/fsGuard.js';
+import { displayName, folderMatches } from '../services/crm/names.js';
+import { peopleOf } from '../services/library/match.js';
 import { gatherClientContext } from '../services/planGenerator.js';
 import { generateRiskSoa } from '../services/riskSoaGenerator.js';
 import { renderPlanHtml } from '../services/planRender.js';
 import {
-  caseNameOf, shortNameOf, notesNameOf, slugOf, stampOf, ensureCaseDirs, assertWritable, DOWNLOADS,
+  caseNameOf, shortNameOf, notesNameOf, slugOf, stampOf, ensureCaseDirs, assertWritable, DOWNLOADS, safeName,
+  fullNamesOf, surnamesOf,
 } from '../services/workbench/paths.js';
-import { sharepointFiles, caseFiles, belongsToCase, sharepointText } from '../services/workbench/sources.js';
-import { writeMeetingNotes, writeFactFind, writeSoaNotes, soaInstructions } from '../services/workbench/writers.js';
-import { writeDataFile, buildMeetingNotes, buildFactFind, buildSoaNotes, exportPdfs, reveal } from '../services/workbench/run.js';
+import {
+  sharepointFiles, caseFiles, belongsToCase, sharepointText, addedFiles, addedText, addedDirOf,
+} from '../services/workbench/sources.js';
+import {
+  writeMeetingNotes, writeFactFind, writeSoaNotes, soaInstructions, summariseClientFile, writeApplicationDetails,
+} from '../services/workbench/writers.js';
+import {
+  writeDataFile, buildMeetingNotes, buildFactFind, buildSoaNotes, exportPdfs, reveal, fillCosr, buildApplicationDetails,
+} from '../services/workbench/run.js';
 import { packCandidates, buildPack, isAdviserFile, isDownloadsPdsName, SLOTS } from '../services/workbench/pack.js';
-import { lookupClient, clientStatusLine } from '../services/workbench/lookup.js';
+import { lookupClient, clientStatusLine, lookupFolders } from '../services/workbench/lookup.js';
 
 // Reading client information out of SharePoint into the meeting notes and fact
 // find. Off for now (Tristan, 26 Oct 2026): the program only checks whether a
@@ -29,7 +38,7 @@ const READ_SHAREPOINT = process.env.WORKBENCH_READ_SHAREPOINT === 'true';
  * Workbench: the client list and the SOA pipeline per client.
  *
  *   1. Initial Meeting Notes   transcript -> Claude -> generate-client-details-summary.mjs
- *   2. Fact Find               transcript -> Claude -> generate_fact_find.py
+ *   2. Fact Find               transcript -> Claude -> fill_fact_find_pdf.py (Personal Insurance Fact Find PDF)
  *   3. SOA Notes               the paraplanner brief -> build_soa_notes.py
  *   4. Draft SOA               SOA Notes + filed documents -> riskSoaGenerator
  *   5. SOA Pack                plain copies, hash-checked, into Downloads
@@ -59,7 +68,12 @@ const text = (v, max = 500) => (v == null ? null : String(v).trim().slice(0, max
 
 const CASE_SQL = `
   SELECT w.*, c.first_name, c.last_name, c.partner_first_name, c.partner_last_name,
-         c.email, c.phone, c.adviser, c.sharepoint_folder, c.referral_source, c.notes AS client_notes
+         c.email, c.phone, c.adviser, c.sharepoint_folder, c.referral_source, c.notes AS client_notes,
+         c.preferred_name, c.occupation, c.smoker, c.address,
+         c.partner_preferred_name, c.partner_email, c.partner_phone, c.partner_occupation, c.partner_smoker,
+         -- Calendar days as text: a DATE through JSON would shift a day across timezones.
+         to_char(c.date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
+         to_char(c.partner_date_of_birth, 'YYYY-MM-DD') AS partner_date_of_birth
     FROM workbench_cases w JOIN clients c ON c.id = w.client_id`;
 
 async function loadCase(id) {
@@ -76,6 +90,7 @@ const ymd = (d) => (d instanceof Date
 const shape = (wb) => ({
   ...wb,
   meeting_date: ymd(wb.meeting_date),
+  sharepoint_extract: undefined, // large; the summary is what the screens show
   display_name: displayName(wb),
   has: {
     transcript: Boolean(wb.transcript && wb.transcript.trim()),
@@ -84,6 +99,7 @@ const shape = (wb) => ({
     soa_notes: Boolean(wb.soa_notes_json),
     soa: Boolean(wb.soa_markdown),
     pack: Boolean(wb.pack_dir),
+    sharepoint_read: Boolean(wb.sharepoint_read_at),
   },
 });
 
@@ -152,18 +168,37 @@ router.get(
     const { rows } = await query(`${CASE_SQL} WHERE w.archived = $1 ORDER BY w.updated_at DESC`, [archived]);
     res.json(rows.map((r) => {
       const s = shape(r);
-      delete s.transcript; delete s.cds_json; delete s.ff_json; delete s.soa_notes_json; delete s.soa_markdown;
+      delete s.transcript; delete s.sharepoint_extract; delete s.cds_json; delete s.ff_json; delete s.soa_notes_json; delete s.soa_markdown;
       return s;
     }));
   })
 );
 
-const PERSON_FIELDS = ['first_name', 'last_name', 'partner_first_name', 'partner_last_name', 'email', 'phone',
-  'adviser', 'referral_source', 'sharepoint_folder'];
+// Both people's details. The partner's live in the partner_* columns of the
+// same clients row, as everywhere else in the program.
+const PERSON_FIELDS = [
+  'first_name', 'last_name', 'preferred_name', 'email', 'phone', 'occupation',
+  'partner_first_name', 'partner_last_name', 'partner_preferred_name', 'partner_email', 'partner_phone', 'partner_occupation',
+  'address', 'adviser', 'referral_source', 'sharepoint_folder',
+];
+const DATE_FIELDS = ['date_of_birth', 'partner_date_of_birth'];
+const BOOL_FIELDS = ['smoker', 'partner_smoker'];
 
 function personFields(body) {
   const out = {};
-  for (const k of PERSON_FIELDS) if (body[k] !== undefined) out[k] = text(body[k], k === 'sharepoint_folder' ? 260 : 200);
+  for (const k of PERSON_FIELDS) {
+    if (body[k] !== undefined) out[k] = text(body[k], k === 'sharepoint_folder' || k === 'address' ? 300 : 200);
+  }
+  for (const k of DATE_FIELDS) {
+    if (body[k] === undefined) continue;
+    if (body[k] && !DATE_RE.test(String(body[k]))) throw badRequest(`${k} must be YYYY-MM-DD`);
+    out[k] = body[k] || null;
+  }
+  // Smoker: true / false, or unknown (null).
+  for (const k of BOOL_FIELDS) {
+    if (body[k] === undefined) continue;
+    out[k] = body[k] === true || body[k] === 'yes' ? true : body[k] === false || body[k] === 'no' ? false : null;
+  }
   if (out.sharepoint_folder && /[\\/]|^\.\.?$/.test(out.sharepoint_folder)) {
     throw badRequest('sharepoint_folder must be a single folder name');
   }
@@ -313,6 +348,9 @@ router.post(
     } else if (target === 'case-folder') {
       const d = await ensureCaseDirs(wb);
       reveal(d.caseRoot, { isDir: true });
+    } else if (target === 'app-details') {
+      if (!wb.app_details_path) throw badRequest('No application details sheet yet');
+      reveal(assertWritable(wb.app_details_path));
     } else if (target === 'pack-folder') {
       if (!wb.pack_dir) throw badRequest('No pack built yet');
       reveal(wb.pack_dir, { isDir: true });
@@ -346,13 +384,17 @@ async function buildDoc(kind, wb, client, data, s) {
   const stamp = stampOf(wb.meeting_date);
   const json = await writeDataFile(slug, kind, data);
   let out;
+  if (kind === 'ff') {
+    // The Personal Insurance Fact Find is a fillable PDF: no Word export.
+    s.step('Filling the fact find PDF');
+    out = path.join(d.compliance, `${stamp} - ${wb.short_name} - Fact Find.pdf`);
+    const report = await buildFactFind(json, out);
+    return { files: [relRepo(out)], warnings: report.warnings || [], report, copiedToDownloads: false };
+  }
   s.step('Building the Word document');
   if (kind === 'cds') {
     out = path.join(d.compliance, `${notesNameOf(client, wb.meeting_date)} - Initial Meeting Notes.docx`);
     await buildMeetingNotes(json, out);
-  } else if (kind === 'ff') {
-    out = path.join(d.compliance, `${stamp} - ${wb.short_name} - Fact Find.docx`);
-    await buildFactFind(json, out);
   } else {
     out = path.join(d.compliance, `${stamp} - ${wb.short_name} - SOA Notes.docx`);
     await buildSoaNotes(json, out);
@@ -376,6 +418,12 @@ async function clientOf(wb) {
 }
 
 async function knownFacts(wb, s) {
+  // Read on Tristan's command ("read <name>"): use what was read then.
+  if (wb.sharepoint_extract) {
+    const when = wb.sharepoint_read_at ? ` on ${new Date(wb.sharepoint_read_at).toLocaleDateString('en-AU')}` : '';
+    s.step(`Using the SharePoint file you read${when}`);
+    return wb.sharepoint_extract;
+  }
   if (!wb.sharepoint_folder) return '';
   if (!READ_SHAREPOINT) {
     s.step('Existing SharePoint file noted; not reading it (switched off for now)');
@@ -409,6 +457,9 @@ router.post(
     s.step('Checking whether this is an existing client');
     const look = await lookupClient(wb, { excludeClientId: wb.client_id }).catch(() => null);
     wb.statusLine = clientStatusLine(wb, look);
+    const added = await addedText(wb);
+    if (added.used.length) s.step(`Reading ${added.used.length} added file${added.used.length > 1 ? 's' : ''}`);
+    wb.addedText = added.text;
 
     let data;
     if (kind === 'cds') {
@@ -462,6 +513,8 @@ router.post(
         onFile: (f) => s.step(`Reading ${f.name}`),
       }));
     }
+    const added = await addedText(wb);
+    if (added.text) filed += `\n\nFILES THE ADVISER ADDED:${added.text}`;
     const ctx = await gatherClientContext(wb.client_id);
     s.step('Claude is writing the SOA, section by section', { done: 0, total: 0 });
     const extra = text(req.body?.instructions, 20000);
@@ -538,6 +591,337 @@ router.post(
     await query('UPDATE workbench_cases SET pack_dir = $2 WHERE id = $1', [wb.id, result.outDir]);
     await advance(wb, 'pack');
     s.done(result);
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Files dragged into a client: saved to the case folder, read by the writers.
+// ---------------------------------------------------------------------------
+
+const ADDED_TYPES = /\.(pdf|docx?|xlsx|xlsm|xls|csv|txt|md|msg|eml|png|jpe?g|heic)$/i;
+const dropUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: env.storage.maxUploadBytes, files: 20 },
+  fileFilter: (req, file, cb) => (ADDED_TYPES.test(file.originalname)
+    ? cb(null, true)
+    : cb(badRequest(`${file.originalname}: use PDF, Word, Excel, CSV, text, email or image files`))),
+});
+
+/** A free name in `dir`: "x.pdf", then "x (2).pdf" ... never overwriting. */
+async function freeName(dir, name) {
+  const ext = path.extname(name);
+  const stem = safeName(path.basename(name, ext)) || 'file';
+  for (let i = 1; ; i++) {
+    const candidate = `${stem}${i > 1 ? ` (${i})` : ''}${ext.toLowerCase()}`;
+    try {
+      await fs.access(path.join(dir, candidate));
+    } catch {
+      return candidate;
+    }
+  }
+}
+
+router.get(
+  '/cases/:id/added',
+  asyncHandler(async (req, res) => res.json(await addedFiles(await loadCase(req.params.id))))
+);
+
+router.post(
+  '/cases/:id/added',
+  dropUpload.array('files', 20),
+  asyncHandler(async (req, res) => {
+    const wb = await loadCase(req.params.id);
+    if (!req.files?.length) throw badRequest('No files received');
+    await ensureCaseDirs(wb);
+    const dir = assertWritable(addedDirOf(wb));
+    await fs.mkdir(dir, { recursive: true });
+    const saved = [];
+    for (const f of req.files) {
+      // multer reads multipart names as latin1; browsers send UTF-8.
+      const original = Buffer.from(f.originalname, 'latin1').toString('utf8');
+      const name = await freeName(dir, original);
+      await fs.writeFile(assertWritable(path.join(dir, name)), f.buffer);
+      saved.push(name);
+    }
+    await query('UPDATE workbench_cases SET updated_at = now() WHERE id = $1', [wb.id]);
+    res.status(201).json({ saved, files: await addedFiles(wb) });
+  })
+);
+
+/** Remove a dropped file. Only the case's own Added folder, never SharePoint. */
+router.delete(
+  '/cases/:id/added/:name',
+  asyncHandler(async (req, res) => {
+    const wb = await loadCase(req.params.id);
+    const name = path.basename(String(req.params.name));
+    const abs = assertWritable(path.join(addedDirOf(wb), name));
+    try {
+      await fs.unlink(abs);
+    } catch {
+      throw notFound('File not found');
+    }
+    res.json(await addedFiles(wb));
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Commands: "add <name>", "read <name>". SharePoint client files are read only
+// here, and only when Tristan types the command.
+// ---------------------------------------------------------------------------
+
+const titleCase = (s) => String(s || '').toLowerCase()
+  .replace(/\b([a-z])/g, (m) => m.toUpperCase())
+  .replace(/\bMc([a-z])/g, (_, c) => `Mc${c.toUpperCase()}`)
+  .replace(/\bO'([a-z])/g, (_, c) => `O'${c.toUpperCase()}`);
+
+const COMMANDS = [
+  { re: /^(?:add|new|create)\s+(?:client\s+)?(.+?)(?:\s+from\s+(?:sharepoint|sp))?$/i, kind: 'add' },
+  { re: /^(?:read|pull|load|get|open)\s+(.+?)(?:'s)?(?:\s+(?:sharepoint|sp|client|file|files|folder|from|in|on))*$/i, kind: 'read' },
+];
+
+const HELP = [
+  'add <name>: find their SharePoint folder and add them as a client (e.g. "add Oakey")',
+  'read <name>: read their SharePoint client file and summarise it (e.g. "read Kirsty Oakey")',
+];
+
+async function findForCommand(name) {
+  const folders = (await lookupFolders()) || [];
+  const q = name.replace(/[&,]/g, ' ').replace(/\band\b/gi, ' ').trim();
+  const hits = folders.filter((f) => folderMatches(q, f)).sort((a, b) => a.localeCompare(b)).slice(0, 12);
+  const { rows } = await query(`${CASE_SQL} WHERE w.archived = false`);
+  const cases = rows.filter((c) => folderMatches(q, `${c.case_name} ${displayName(c)} ${c.sharepoint_folder || ''}`));
+  const caseByFolder = new Map(rows.filter((c) => c.sharepoint_folder).map((c) => [c.sharepoint_folder, c]));
+  return {
+    folders: hits.map((f) => ({
+      folder: f,
+      people: peopleOf(f).map((p) => titleCase(`${p.first} ${p.last}`.trim())),
+      caseId: caseByFolder.get(f)?.id || null,
+    })),
+    cases: cases.map((c) => ({ id: c.id, display_name: displayName(c), sharepoint_folder: c.sharepoint_folder })),
+    sharepointAvailable: Boolean(folders.length),
+  };
+}
+
+/** POST /api/workbench/command { text } — parse a command and find who it means. Lists names only. */
+router.post(
+  '/command',
+  asyncHandler(async (req, res) => {
+    const textIn = String(req.body?.text || '').trim();
+    const cmd = COMMANDS.map((c) => ({ ...c, m: textIn.match(c.re) })).find((c) => c.m);
+    if (!cmd) return res.json({ kind: 'help', help: HELP });
+    const name = cmd.m[1].trim();
+    res.json({ kind: cmd.kind, name, ...(await findForCommand(name)) });
+  })
+);
+
+/** POST /cases/from-sharepoint { folder } — a client, named and linked from their folder. */
+router.post(
+  '/cases/from-sharepoint',
+  asyncHandler(async (req, res) => {
+    const folder = String(req.body?.folder || '').trim();
+    const folders = await lookupFolders();
+    if (!folders || !folders.includes(folder)) throw badRequest(`No SharePoint client folder called "${folder}"`);
+    const { rows: [already] } = await query(`${CASE_SQL} WHERE c.sharepoint_folder = $1 AND w.archived = false`, [folder]);
+    if (already) return res.json({ ...shape(already), existed: true });
+
+    const [a, b] = peopleOf(folder);
+    if (!a?.last) throw badRequest(`Can't read a name from "${folder}"`);
+    const person = {
+      first_name: titleCase(a.first) || '(first name)',
+      last_name: titleCase(a.last),
+      partner_first_name: b ? titleCase(b.first) : null,
+      partner_last_name: b && b.last.toLowerCase() !== a.last.toLowerCase() ? titleCase(b.last) : null,
+      sharepoint_folder: folder,
+      adviser: env.adviser.name,
+    };
+    const id = await withTransaction(async (db) => {
+      const keys = Object.keys(person);
+      const { rows: [client] } = await db.query(
+        `INSERT INTO clients (${keys.join(', ')}, status, crm_stage, crm_stage_changed_at)
+         VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')}, 'active', 'initial_meeting', now()) RETURNING *`,
+        keys.map((k) => person[k])
+      );
+      const { rows: [wb] } = await db.query(
+        `INSERT INTO workbench_cases (client_id, case_name, short_name, client_kind)
+         VALUES ($1,$2,$3,'existing') RETURNING id`,
+        [client.id, caseNameOf(client), shortNameOf(client)]
+      );
+      return wb.id;
+    });
+    res.status(201).json(shape(await loadCase(id)));
+  })
+);
+
+const READ_CATEGORIES = ['fact-find', 'cover-summary', 'schedule', 'meeting-notes', 'soa-notes', 'risk-checklist', 'soa', 'premium'];
+
+/**
+ * POST /cases/:id/read-sharepoint — on Tristan's command, read the client's
+ * SharePoint file (text copied out, nothing written there) and summarise it.
+ * The text is kept on the case for the meeting notes and fact find.
+ */
+router.post(
+  '/cases/:id/read-sharepoint',
+  streamed(async (req, s) => {
+    const wb = await loadCase(req.params.id);
+    if (!wb.sharepoint_folder) throw new Error('Link their SharePoint folder first');
+    s.step(`Reading ${wb.sharepoint_folder} (read only)`);
+    const { text: extract, used } = await sharepointText(wb.sharepoint_folder, {
+      categories: READ_CATEGORIES, maxFiles: 10, maxChars: 150000,
+      onFile: (f) => s.step(`Reading ${f.name}`),
+    });
+    if (!extract.trim()) throw new Error('Nothing readable found in their SharePoint folder');
+    s.step('Claude is summarising the client file');
+    const summary = await summariseClientFile(wb, extract);
+    await query(
+      `UPDATE workbench_cases SET sharepoint_extract = $2, sharepoint_summary = $3, sharepoint_files = $4,
+              sharepoint_read_at = now() WHERE id = $1`,
+      [wb.id, extract, summary, JSON.stringify(used)]
+    );
+    s.done({ summary, files: used });
+  })
+);
+
+/** Forget a SharePoint read: the writers go back to the transcript only. */
+router.delete(
+  '/cases/:id/read-sharepoint',
+  asyncHandler(async (req, res) => {
+    const wb = await loadCase(req.params.id);
+    await query(
+      `UPDATE workbench_cases SET sharepoint_extract = NULL, sharepoint_summary = NULL, sharepoint_files = NULL,
+              sharepoint_read_at = NULL WHERE id = $1`,
+      [wb.id]
+    );
+    res.json(shape(await loadCase(wb.id)));
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Pack step: Change of Servicing Rights, from the house template.
+// ---------------------------------------------------------------------------
+
+const COSR_TEMPLATE = path.join('Documents & Templates', 'Change of Servicing Rights.docx');
+const ddmmyyyy = (d = new Date()) =>
+  `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+
+/**
+ * POST /cases/:id/cosr { person, insurer, policies[], dob, address }
+ * Copies the template OUT of SharePoint into the case folder, fills the client
+ * fields, exports the PDF. One per person per policy kept with a servicing move.
+ */
+router.post(
+  '/cases/:id/cosr',
+  streamed(async (req, s) => {
+    const wb = await loadCase(req.params.id);
+    const client = await clientOf(wb);
+    const b = req.body || {};
+    const person = text(b.person, 120);
+    const insurer = text(b.insurer, 80);
+    const policies = (Array.isArray(b.policies) ? b.policies : String(b.policies || '').split(/[,;\s]+/))
+      .map((x) => String(x).trim()).filter(Boolean).slice(0, 12);
+    if (!person || !fullNamesOf(client).includes(person)) throw new Error('Pick which person this is for');
+    if (!insurer) throw new Error('Type the insurer');
+    if (!policies.length) throw new Error('Type the policy number(s)');
+
+    s.step('Copying the house template out of SharePoint (read only)');
+    const tpl = await readFileBuffer('sharepoint', COSR_TEMPLATE);
+    const d = await ensureCaseDirs(wb);
+    const out = assertWritable(path.join(d.compliance, `${safeName(insurer)} Change of Servicing Rights - ${safeName(person)}.docx`));
+    await fs.writeFile(out, tpl);
+    const json = await writeDataFile(slugOf(client, wb.meeting_date), `cosr-${safeName(insurer).toLowerCase()}-${safeName(person).toLowerCase().replace(/\s+/g, '-')}`, {
+      docx: out, date: ddmmyyyy(), insurer, policies, name: person,
+      dob: text(b.dob, 60) || '', address: text(b.address, 300) || '',
+    });
+    s.step('Filling the client fields');
+    await fillCosr(json);
+    s.step('Exporting the PDF with Word');
+    const { pdfs, warnings } = await exportPdfs([out]);
+    s.done({ files: [out, ...pdfs].map(relRepo), warnings });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// SOA step: application details sheet.
+// ---------------------------------------------------------------------------
+
+const APP_SOURCES = ['soa', 'application', 'research', 'premium', 'schedule', 'meeting-notes', 'fact-find', 'cover-summary'];
+const DAY = 86400000;
+const isoDay = (x) => (x instanceof Date ? x : new Date(`${String(x).slice(0, 10)}T00:00:00`));
+
+/** The birthday, quote-age and NOT FOUND checks, by arithmetic rather than by Claude. */
+function dateChecks(data, people, lodging) {
+  const out = [];
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  for (const name of people) {
+    const dob = data.dobs?.[name];
+    if (!dob) continue;
+    const b = isoDay(dob);
+    if (Number.isNaN(b.getTime())) continue;
+    let next = new Date(today.getFullYear(), b.getMonth(), b.getDate());
+    if (next < today) next = new Date(today.getFullYear() + 1, b.getMonth(), b.getDate());
+    if (next <= lodging) {
+      out.push(`${name} turns ${next.getFullYear() - b.getFullYear()} on ${ddmmyyyy(next)}. Lodge before then or requote.`);
+    }
+  }
+  for (const q of data.quotes || []) {
+    const qd = isoDay(q.date);
+    if (!q.date || Number.isNaN(qd.getTime())) continue;
+    const days = Math.round((lodging - qd) / DAY);
+    if (days > 60) out.push(`Quote ${q.number || '(no number)'} is ${days} days old. Requote before lodging.`);
+  }
+  for (const sec of data.sections || []) {
+    for (const row of sec.rows || []) {
+      row.slice(1).forEach((v, i) => {
+        if (String(v || '').startsWith('NOT FOUND')) out.push(`${row[0]} missing for ${people[i] || 'client'}.`);
+      });
+    }
+  }
+  return out;
+}
+
+/** POST /cases/:id/application-details { lodging?: YYYY-MM-DD } — reads the client folder (his command). */
+router.post(
+  '/cases/:id/application-details',
+  streamed(async (req, s) => {
+    const wb = await loadCase(req.params.id);
+    const client = await clientOf(wb);
+    const lodgingIn = req.body?.lodging;
+    if (lodgingIn && !DATE_RE.test(lodgingIn)) throw new Error('Lodging date must be YYYY-MM-DD');
+    const lodging = lodgingIn ? isoDay(lodgingIn) : new Date(Date.now() + 7 * DAY);
+    lodging.setHours(0, 0, 0, 0);
+
+    let sources = '';
+    if (wb.sharepoint_folder) {
+      s.step('Reading the SOA, quotes and file notes from SharePoint (read only)');
+      ({ text: sources } = await sharepointText(wb.sharepoint_folder, {
+        categories: APP_SOURCES, maxFiles: 14, maxChars: 200000,
+        onFile: (f) => s.step(`Reading ${f.name}`),
+      }));
+    }
+    const added = await addedText(wb);
+    wb.addedText = added.text;
+    s.step('Claude is filling the application details');
+    const data = await writeApplicationDetails({ wb, client, sources, lodging: ddmmyyyy(lodging) });
+    if (data.stop) throw new Error(`Stopped, as the skill says: ${data.stop}`);
+
+    const people = fullNamesOf(client);
+    const checks = [...dateChecks(data, people, lodging), ...(data.checks || [])];
+    const doc = {
+      title: `${surnamesOf(client)} - Application Details`,
+      prepared: ddmmyyyy(),
+      insurer: data.insurer,
+      adviser: 'Josh Davidson', // applications and quotes stay under Josh (26 Oct 2026)
+      lodging: ddmmyyyy(lodging),
+      lodging_note: lodgingIn ? '' : '(today + 7 days)',
+      people,
+      checks,
+      sections: data.sections || [],
+    };
+    s.step('Building the Word document');
+    const json = await writeDataFile(slugOf(client, wb.meeting_date), 'app-details', doc);
+    const out = assertWritable(path.join(DOWNLOADS, `${surnamesOf(client)} - Application Details.docx`));
+    await buildApplicationDetails(json, out);
+    await query('UPDATE workbench_cases SET app_details_path = $2 WHERE id = $1', [wb.id, out]);
+    s.done({ path: out, checks, lodging: ddmmyyyy(lodging) });
   })
 );
 

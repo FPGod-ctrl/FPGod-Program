@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { daysAgo, relative, dayShort, tierOf, todayLocal, KIND_META } from '../../lib/crm.js';
+import { aud, daysAgo, relative, dayShort, tierOf, todayLocal, KIND_META } from '../../lib/crm.js';
 import TierBadge from './TierBadge.jsx';
+import { matchesSearch, contactSearchFields } from '../../lib/search.js';
 
 /**
- * The pipeline as columns, one per stage of the firm's review thread. Drag a
+ * The pipeline as columns, one per stage (five, see server stages.js). Drag a
  * card to another column to move the client; click it to open their record.
  * Files that have finished (in force, on hold, not proceeding) sit under the
- * board as counts rather than columns.
+ * board as counts rather than columns. A search query hides the cards that
+ * do not match; dragging still works on the ones left.
  */
-export default function PipelineBoard({ stages, contacts, meta, onMove, onShowStage }) {
+export default function PipelineBoard({ stages, contacts, meta, query = '', onMove, onShowStage }) {
   const [over, setOver] = useState('');
   const [dragging, setDragging] = useState('');
   const open = stages.filter((s) => s.open);
@@ -17,9 +19,10 @@ export default function PipelineBoard({ stages, contacts, meta, onMove, onShowSt
   const live = contacts.filter((c) => c.status !== 'archived');
   const today = todayLocal();
 
+  const searching = query.trim() !== '';
   const byStage = (key) =>
     live
-      .filter((c) => c.crm_stage === key)
+      .filter((c) => c.crm_stage === key && matchesSearch(query, contactSearchFields(c)))
       // Anything needing attention first, then whoever has waited longest.
       .sort((a, b) =>
         (b.attention.length > 0) - (a.attention.length > 0)
@@ -42,6 +45,8 @@ export default function PipelineBoard({ stages, contacts, meta, onMove, onShowSt
       <div className="board" role="list">
         {open.map((s) => {
           const cards = byStage(s.key);
+          const nb = cards.reduce((n, c) => n + (c.new_business_premium || 0), 0);
+          const tr = cards.reduce((n, c) => n + (c.transferred_premium || 0), 0);
           return (
             <section
               key={s.key}
@@ -51,10 +56,16 @@ export default function PipelineBoard({ stages, contacts, meta, onMove, onShowSt
               onDragLeave={() => setOver((o) => (o === s.key ? '' : o))}
               onDrop={(e) => drop(e, s.key)}
             >
-              <header className="board-head" title={s.xplan ? `XPLAN: ${s.xplan}` : undefined}>
-                <span className="board-title">{s.label}</span>
+              <Link to={`/crm/stage/${s.key}`} className="board-head" title={`Open ${s.label}: every client in this stage`}>
+                <span className="board-title">{s.label} ↗</span>
                 <span className="board-count">{cards.length}</span>
-              </header>
+              </Link>
+              {s.exit && <div className="board-exit">Moves on: {s.exit}</div>}
+              {(nb > 0 || tr > 0) && (
+                <div className="board-money" title="Annual premium in this column">
+                  <span>New {aud(nb)}</span><span>Transfer {aud(tr)}</span>
+                </div>
+              )}
               <div className="board-cards">
                 {cards.map((c) => {
                   const days = daysAgo(c.crm_stage_changed_at || c.created_at);
@@ -74,6 +85,12 @@ export default function PipelineBoard({ stages, contacts, meta, onMove, onShowSt
                         <TierBadge tier={tierOf(meta, c.client_tier)} />
                       </div>
                       {c.crm_thread && <div className="bc-thread">{c.crm_thread}</div>}
+                      {(c.new_business_premium != null || c.transferred_premium != null) && (
+                        <div className="bc-money">
+                          {c.new_business_premium != null && <span>New {aud(c.new_business_premium)}</span>}
+                          {c.transferred_premium != null && <span>Transfer {aud(c.transferred_premium)}</span>}
+                        </div>
+                      )}
                       {next && (
                         <div className={`bc-line ${overdue ? 'overdue' : ''}`}>
                           <span aria-hidden="true">☐</span> {next.task}
@@ -91,7 +108,7 @@ export default function PipelineBoard({ stages, contacts, meta, onMove, onShowSt
                     </Link>
                   );
                 })}
-                {!cards.length && <div className="board-empty">Drop a client here</div>}
+                {!cards.length && <div className="board-empty">{searching ? 'No match in this stage' : 'Drop a client here'}</div>}
               </div>
             </section>
           );
@@ -101,9 +118,9 @@ export default function PipelineBoard({ stages, contacts, meta, onMove, onShowSt
       <div className="board-off">
         <span className="faint small">Off the board:</span>
         {closed.map((s) => (
-          <button key={s.key} className="chip" onClick={() => onShowStage(s.key)}>
+          <Link key={s.key} className="chip" to={`/crm/stage/${s.key}`}>
             {s.label} <span className="chip-n">{live.filter((c) => c.crm_stage === s.key).length}</span>
-          </button>
+          </Link>
         ))}
         <button className="chip" onClick={() => onShowStage('none')}>
           Not in the pipeline <span className="chip-n">{unstaged}</span>

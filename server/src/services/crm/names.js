@@ -187,6 +187,30 @@ export function suggestContact(whos) {
 }
 
 /**
+ * A contact from a SharePoint client folder name:
+ *   "Wishaw, Benjamin & Jodi"                → Benjamin & Jodi Wishaw
+ *   "Martin, Matthew and Rachel"             → Matthew & Rachel Martin
+ *   "O'Connor, Martin & Hendriks, Christel"  → Martin O'Connor & Christel Hendriks
+ *   "Smith Pty Ltd"                          → first name "Smith Pty Ltd"
+ */
+export function contactFromFolder(folder) {
+  const s = String(folder || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+  const comma = s.indexOf(',');
+  if (comma < 0) return { first_name: s, last_name: '', partner_first_name: '', partner_last_name: '' };
+  const last = s.slice(0, comma).trim();
+  const rest = s.slice(comma + 1).trim();
+  const [first, partner = ''] = rest.split(/\s+(?:&|and)\s+/i).map((x) => x.trim());
+  let partnerFirst = partner;
+  let partnerLast = '';
+  const pc = partner.indexOf(',');
+  if (pc >= 0) {
+    partnerLast = partner.slice(0, pc).trim();
+    partnerFirst = partner.slice(pc + 1).trim();
+  }
+  return { first_name: first || last, last_name: first ? last : '', partner_first_name: partnerFirst, partner_last_name: partnerLast };
+}
+
+/**
  * Match a search against SharePoint client folder names ("Borsky, David and
  * Shira"). Every word typed must start a word in the folder name, in any order.
  */

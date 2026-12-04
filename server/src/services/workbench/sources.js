@@ -25,7 +25,9 @@ const describe = (f, source, base) => ({
   ext: path.extname(f.name).toLowerCase(),
   size: f.size,
   modified: f.modified,
-  category: categoryOf(f.relPath),
+  // By the file's own name: the folder "2. Compliance docs (SOA, ROA, EO & Fact Find)"
+  // would otherwise make every file in it look like a fact find.
+  category: categoryOf(f.name),
   year: adviceYearOf(f.relPath),
 });
 
@@ -98,6 +100,62 @@ export async function sharepointText(folder, { categories, maxFiles = 10, maxCha
       used.push(f.within);
     } catch {
       // A placeholder that will not download, or a corrupt file: skip it.
+    }
+  }
+  return { text: out.slice(0, maxChars), used };
+}
+
+// ---------------------------------------------------------------------------
+// Files Tristan drags into a client. They go to the case folder's
+// "1. Research, Financials, Medicals, Schedules\Added" (repo, never SharePoint)
+// and the writers read them alongside the transcript.
+// ---------------------------------------------------------------------------
+
+export const ADDED_DIR = 'Added';
+export const addedDirOf = (wb) => path.join(caseDirs(wb).research, ADDED_DIR);
+
+export async function addedFiles(wb) {
+  const dir = addedDirOf(wb);
+  let names;
+  try {
+    names = await fs.readdir(dir);
+  } catch {
+    return [];
+  }
+  const legacyRoot = path.dirname(SOA_ROOT);
+  const out = [];
+  for (const name of names) {
+    const abs = path.join(dir, name);
+    const st = await fs.stat(abs).catch(() => null);
+    if (!st?.isFile()) continue;
+    out.push({
+      source: 'repo',
+      name,
+      relPath: path.relative(legacyRoot, abs),
+      within: path.join(ADDED_DIR, name),
+      ext: path.extname(name).toLowerCase(),
+      size: st.size,
+      modified: st.mtime,
+      readable: READABLE.has(path.extname(name).toLowerCase()),
+    });
+  }
+  return out.sort((a, b) => new Date(b.modified) - new Date(a.modified));
+}
+
+/** Text of every readable added file, for the writers. */
+export async function addedText(wb, { maxChars = 120000 } = {}) {
+  let out = '';
+  const used = [];
+  for (const f of await addedFiles(wb)) {
+    if (!f.readable || out.length >= maxChars) continue;
+    try {
+      const buf = await fs.readFile(path.join(addedDirOf(wb), f.name));
+      const text = (await extractText(buf, '', f.name)).slice(0, 40000);
+      if (!text.trim()) continue;
+      out += `\n\n===== ${f.name} =====\n${text}`;
+      used.push(f.name);
+    } catch {
+      // Unreadable or corrupt: kept in the folder, just not read.
     }
   }
   return { text: out.slice(0, maxChars), used };

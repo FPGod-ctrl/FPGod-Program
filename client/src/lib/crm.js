@@ -34,12 +34,15 @@ export function activityTitle(a) {
 // Early, middle and late pipeline stages get their own colour so the board and
 // the list read as a progression rather than a wall of one colour.
 const STAGE_TONE = {
-  lead: 'teal', research: 'teal',
-  initial_meeting: 'blue', fact_find: 'blue', soa: 'blue', peer_review: 'blue',
-  soa_presented: 'purple', application: 'purple', underwriting: 'purple', completion: 'purple',
+  initial_contact: 'teal', initial_meeting: 'teal',
+  cvc_sent: 'blue', advice_docs: 'purple', implementation: 'purple',
   in_force: 'green', on_hold: 'amber', not_proceeding: 'red',
 };
 export const stageTone = (key) => STAGE_TONE[key] || '';
+
+/** "$12,478" (whole dollars), or '' for nothing. */
+export const aud = (n) => (n == null || Number.isNaN(Number(n)) ? ''
+  : `$${Math.round(Number(n)).toLocaleString('en-AU')}`);
 
 const pad = (n) => String(n).padStart(2, '0');
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import MarkdownView from '../../components/ui/MarkdownView.jsx';
 import { FileRow, RunLog, useRun } from './parts.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
+import AppDetails from './AppDetails.jsx';
 
 /** Stage 4: draft the Statement of Advice once the paraplanner has filed the documents. */
 export default function SoaDraft({ wb, outputs, onChanged }) {
@@ -55,6 +56,11 @@ export default function SoaDraft({ wb, outputs, onChanged }) {
           <div className="small muted">Read from SharePoint: {result.sourcesRead.join(' · ')}</div>
         )}
         {(result?.warnings || []).map((w, i) => <div key={i} className="alert amber small" style={{ marginTop: 8 }}>{w}</div>)}
+      </div>
+
+      <div className="card card-pad">
+        <h3 style={{ marginTop: 0 }}>Also for this step</h3>
+        <AppDetails wb={wb} onChanged={onChanged} />
       </div>
 
       {outputs.length > 0 && (

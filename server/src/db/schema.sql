@@ -703,6 +703,76 @@ ALTER TABLE clients ADD COLUMN IF NOT EXISTS client_tier          TEXT;
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS crm_thread           TEXT;
 ALTER TABLE clients ADD COLUMN IF NOT EXISTS next_review_date     DATE;
 CREATE INDEX IF NOT EXISTS idx_clients_crm_stage ON clients(crm_stage);
+-- Premium values. Read from the client's Risk Checklist in SharePoint into
+-- crm_checklists (below); these two are figures typed by hand, used when there is
+-- no checklist yet (an estimate at the CvC stage) and shown instead of it when set.
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS new_business_premium_manual NUMERIC(14,2);
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS transferred_premium_manual  NUMERIC(14,2);
+-- Upfront commission typed by hand (e.g. from the new business register); wins over the checklist.
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS upfront_commission_manual   NUMERIC(14,2);
+
+-- The newest Risk Checklist found in the client's SharePoint folder, parsed:
+-- "Recommended" policies are new business, "Transfer of Servicing" policies are
+-- premium transferred, the replacement table is premium being replaced. All
+-- annualised. `data` holds everything else on the checklist. One row per client,
+-- rewritten on each sync; SharePoint itself is only ever read.
+CREATE TABLE IF NOT EXISTS crm_checklists (
+  client_id            UUID PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE,
+  status               TEXT NOT NULL,          -- ok | none | unreadable | no_folder
+  message              TEXT,
+  file_name            TEXT,
+  file_within          TEXT,                   -- path inside the client folder
+  file_modified        TIMESTAMPTZ,
+  synced_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+  new_business_annual  NUMERIC(14,2),
+  transferred_annual   NUMERIC(14,2),
+  replaced_annual      NUMERIC(14,2),
+  upfront_commission   NUMERIC(14,2),
+  ongoing_commission   NUMERIC(14,2),
+  warnings             JSONB NOT NULL DEFAULT '[]',
+  data                 JSONB
+);
+
+-- Transferred policies register: existing policies whose servicing comes to
+-- Legacy (22% ongoing brokerage, no upfront). One row per policy, from the
+-- firm's submission register. When a client has rows here they set the
+-- client's transferred premium (annualised by frequency; blank = annual);
+-- otherwise the Risk Checklist's Transfer of Servicing blocks do.
+CREATE TABLE IF NOT EXISTS crm_transfers (
+  id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  client_id            UUID NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  life_insured         TEXT,
+  insurer              TEXT,
+  cover_type           TEXT,
+  policy_number        TEXT NOT NULL,
+  premium              NUMERIC(14,2),
+  frequency            TEXT,                   -- Yearly / Monthly …; blank = treated as yearly
+  commission_estimate  NUMERIC(14,2),          -- "Estimate inc. GST" on the register
+  brokerage            TEXT,                   -- e.g. 22%
+  referral             TEXT,
+  adviser              TEXT,
+  submitted            DATE,
+  completed            TEXT,                   -- as written on the register
+  notes                TEXT,
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (client_id, policy_number)
+);
+
+-- 24 Nov 2026: the pipeline went from the 10-step XPLAN thread to five stages
+-- (services/crm/stages.js, LEGACY_STAGE_MAP). Re-running this is harmless.
+UPDATE clients SET crm_stage = CASE crm_stage
+    WHEN 'lead' THEN 'initial_contact'
+    WHEN 'research' THEN 'initial_contact'
+    WHEN 'fact_find' THEN 'advice_docs'
+    WHEN 'soa' THEN 'advice_docs'
+    WHEN 'peer_review' THEN 'advice_docs'
+    WHEN 'soa_presented' THEN 'advice_docs'
+    WHEN 'application' THEN 'implementation'
+    WHEN 'underwriting' THEN 'implementation'
+    WHEN 'completion' THEN 'implementation'
+  END
+ WHERE crm_stage IN ('lead', 'research', 'fact_find', 'soa', 'peer_review',
+                     'soa_presented', 'application', 'underwriting', 'completion');
 
 -- Every logged contact with a client: calls, emails, meetings, texts, letters
 -- and file notes, plus the stage changes the server records on its own.
@@ -769,3 +839,14 @@ END$$;
 -- 'existing' when the client has a SharePoint client folder or a matching
 -- record in the program; 'new' otherwise. Set by the workbench's lookup.
 ALTER TABLE workbench_cases ADD COLUMN IF NOT EXISTS client_kind TEXT;
+
+-- A SharePoint read, run only on Tristan's command ("read <name>"). The text
+-- of the client's key files is kept so the meeting notes and fact find can use
+-- it; nothing is read from SharePoint without that command.
+ALTER TABLE workbench_cases ADD COLUMN IF NOT EXISTS sharepoint_extract  TEXT;
+ALTER TABLE workbench_cases ADD COLUMN IF NOT EXISTS sharepoint_summary  TEXT;
+ALTER TABLE workbench_cases ADD COLUMN IF NOT EXISTS sharepoint_files    JSONB;
+ALTER TABLE workbench_cases ADD COLUMN IF NOT EXISTS sharepoint_read_at  TIMESTAMPTZ;
+
+-- The latest application details sheet (Downloads\<Surname(s)> - Application Details.docx).
+ALTER TABLE workbench_cases ADD COLUMN IF NOT EXISTS app_details_path TEXT;

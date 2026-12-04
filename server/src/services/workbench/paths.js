@@ -59,6 +59,16 @@ export function shortNameOf(c) {
   return safeName(`${ps[0].last} ${initial(ps[0].first)} & ${ps[1].last} ${initial(ps[1].first)}`);
 }
 
+/**
+ * "<Surname(s)>" for the folders and files that go to Downloads:
+ * "Citizen" (single or same-surname couple), "Citizen & Doe" (different).
+ */
+export function surnamesOf(c) {
+  const ps = people(c);
+  if (ps.length === 1 || sameSurname(ps)) return safeName(ps[0].last);
+  return safeName(`${ps[0].last} & ${ps[1].last}`);
+}
+
 export function packNameOf(c) {
   const ps = people(c);
   if (ps.length === 1) return safeName(`${ps[0].last}, ${initial(ps[0].first)}`);

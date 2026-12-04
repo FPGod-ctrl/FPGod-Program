@@ -80,7 +80,7 @@ Heading text exactly "Why you are seeking advice" (not "Why are you seeking advi
   estate planning, Centrelink, tax).
 - Tax incidental note `general.4`, always. (default, Q-SOA-26) Nothing about QTRP status. (default, Q-SOA-22)
 - One scope structure for all SOAs, limited by the Included / not-advised lists. (default, Q-SOA-24)
-- These bullets are copied word for word into the fact find "Agreed scope of advice".
+- The Personal Insurance Fact Find has no agreed-scope box: its Section 07 "Yes" covers must match these bullets (old Word fact finds: copied word for word into "Agreed scope of advice").
 
 ## 4. Your objectives
 

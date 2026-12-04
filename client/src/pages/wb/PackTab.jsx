@@ -3,6 +3,7 @@ import { api } from '../../api/client.js';
 import { Loading } from '../../components/ui/Loading.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { RunLog, useRun } from './parts.jsx';
+import PackExtras from './PackExtras.jsx';
 import { fileIcon, fileUrl, reveal, relTime } from './wb.js';
 
 /**
@@ -35,13 +36,14 @@ export default function PackTab({ wb, onChanged }) {
     if (bad) { toast(`Pick what "${bad.name}" is before building`, 'error'); return; }
     const r = await job.run(`/workbench/cases/${wb.id}/pack`, {
       makePdfs,
-      items: chosen.map(({ source, relPath, name, slot, packName, within }) => ({ source, relPath, name, slot, packName, within })),
+      items: chosen.map(({ source, relPath, name, slot, packName, within, plural }) => ({ source, relPath, name, slot, packName, within, plural })),
     });
     if (r) { setResult(r); toast('Pack built in Downloads', 'success'); onChanged(); }
   };
 
   return (
     <div className="stack">
+      <PackExtras wb={wb} items={items} onBuilt={load} />
       <div className="card card-pad">
         <div className="panel-title"><span style={{ fontSize: 20 }}>📦</span><h3>SOA pack</h3>
           {wb.pack_dir && <span className="badge green">Built</span>}
@@ -93,7 +95,15 @@ export default function PackTab({ wb, onChanged }) {
                       {cand.slots.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                     </select>
                   </td>
-                  <td><input type="text" value={x.packName} onChange={(e) => set(i, { packName: e.target.value })} /></td>
+                  <td>
+                    <input type="text" value={x.packName} onChange={(e) => set(i, { packName: e.target.value })} />
+                    {x.slot === 'letter' && (
+                      <label className="small muted row" style={{ gap: 4, marginTop: 4 }}>
+                        <input type="checkbox" checked={Boolean(x.plural)} onChange={(e) => set(i, { plural: e.target.checked })} style={{ width: 'auto' }} />
+                        lists several policies
+                      </label>
+                    )}
+                  </td>
                   <td className="small faint" style={{ whiteSpace: 'nowrap' }}>{relTime(x.modified)}</td>
                 </tr>
               ))}

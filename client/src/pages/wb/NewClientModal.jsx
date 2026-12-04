@@ -5,12 +5,13 @@ import { TextInput, Field } from '../../components/ui/Field.jsx';
 import SharePointPicker from '../../components/crm/SharePointPicker.jsx';
 import { useToast } from '../../components/ui/Toast.jsx';
 import { today } from './wb.js';
+import PeopleFields, { peopleFrom, withoutPartner, toApi } from './PeopleFields.jsx';
 import ClientCheck from './ClientCheck.jsx';
 
 export default function NewClientModal({ defaultAdviser = '', onClose, onCreated }) {
   const [f, setF] = useState({
-    first_name: '', last_name: '', partner_first_name: '', partner_last_name: '',
-    email: '', phone: '', adviser: defaultAdviser || '', referral_source: '',
+    ...peopleFrom(),
+    adviser: defaultAdviser || '', referral_source: '',
     meeting_date: today(), sharepoint_folder: '', transcript: '',
   });
   const [couple, setCouple] = useState(false);
@@ -51,8 +52,7 @@ export default function NewClientModal({ defaultAdviser = '', onClose, onCreated
     if (!f.first_name.trim() || !f.last_name.trim()) { toast('First and last name are required', 'error'); return; }
     setBusy(true);
     try {
-      const body = { ...f };
-      if (!couple) { body.partner_first_name = ''; body.partner_last_name = ''; }
+      const body = toApi(couple ? f : withoutPartner(f));
       const c = await api.post('/workbench/cases', body);
       toast(`${c.display_name} added`, 'success');
       onCreated(c);
@@ -74,24 +74,9 @@ export default function NewClientModal({ defaultAdviser = '', onClose, onCreated
         </>
       )}
     >
-      <div className="form-grid">
-        <TextInput label="First name" value={f.first_name} onChange={set('first_name')} autoFocus />
-        <TextInput label="Surname" value={f.last_name} onChange={set('last_name')} />
-      </div>
-      <label className="row small" style={{ gap: 6, marginBottom: 12 }}>
-        <input type="checkbox" checked={couple} onChange={(e) => setCouple(e.target.checked)} style={{ width: 'auto' }} />
-        Couple: add a partner
-      </label>
-      {couple && (
-        <div className="form-grid">
-          <TextInput label="Partner first name" value={f.partner_first_name} onChange={set('partner_first_name')} />
-          <TextInput label="Partner surname" hint="Leave blank if the same" value={f.partner_last_name} onChange={set('partner_last_name')} />
-        </div>
-      )}
+      <PeopleFields f={f} setF={setF} couple={couple} setCouple={setCouple} autoFocus />
       <ClientCheck result={check} busy={checking} linked={f.sharepoint_folder} onLink={linkFolder} />
       <div className="form-grid">
-        <TextInput label="Mobile" value={f.phone} onChange={set('phone')} />
-        <TextInput label="Email" value={f.email} onChange={set('email')} />
         <TextInput label="Adviser" value={f.adviser} onChange={set('adviser')} />
         <TextInput label="Referred by" value={f.referral_source} onChange={set('referral_source')} />
         <TextInput label="Initial meeting date" type="date" value={f.meeting_date} onChange={set('meeting_date')} />

@@ -4,6 +4,11 @@
       "command": "node",
       "args": ["automation/xplan/src/mcp.mjs"],
       "env": {}
+    },
+    "insurer-portals": {
+      "command": "node",
+      "args": ["automation/insurer-portals/src/mcp.mjs"],
+      "env": {}
     }
   }
 }

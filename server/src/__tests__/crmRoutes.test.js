@@ -44,7 +44,8 @@ describe('CRM contacts', () => {
   it('exposes the stage list and loggable kinds', async () => {
     const res = await request(app).get('/api/crm/meta');
     expect(res.status).toBe(200);
-    expect(res.body.stages.map((s) => s.key)).toContain('underwriting');
+    expect(res.body.stages.filter((s) => s.open).map((s) => s.key)).toEqual(
+      ['initial_contact', 'initial_meeting', 'cvc_sent', 'advice_docs', 'implementation']);
     expect(res.body.kinds).toContain('call');
     expect(res.body.kinds).not.toContain('stage');
   });
@@ -60,7 +61,7 @@ describe('CRM contacts', () => {
       phone: '0400 000 000', adviser: 'Tristan Biro',
     });
     expect(res.status).toBe(201);
-    expect(res.body.crm_stage).toBe('lead');
+    expect(res.body.crm_stage).toBe('initial_contact');
     expect(res.body.status).toBe('prospect');
     expect(res.body.display_name).toBe(`Dana & Sam ${SURNAME}`);
     id = res.body.id;
@@ -83,16 +84,16 @@ describe('CRM contacts', () => {
   });
 
   it('moves stage, logs it, and makes the client active once cover is in force', async () => {
-    let res = await request(app).patch(`/api/crm/contacts/${id}`).send({ crm_stage: 'fact_find' });
+    let res = await request(app).patch(`/api/crm/contacts/${id}`).send({ crm_stage: 'cvc_sent' });
     expect(res.status).toBe(200);
-    expect(res.body.crm_stage).toBe('fact_find');
+    expect(res.body.crm_stage).toBe('cvc_sent');
 
     res = await request(app).patch(`/api/crm/contacts/${id}`).send({ crm_stage: 'in_force' });
     expect(res.body.status).toBe('active');
 
     const detail = await request(app).get(`/api/crm/contacts/${id}`);
     const stages = detail.body.activities.filter((a) => a.kind === 'stage').map((a) => a.subject);
-    expect(stages).toEqual(['Moved to Cover in force', 'Moved to Fact find', 'Moved to New lead']);
+    expect(stages).toEqual(['Moved to Cover in force', 'Moved to CvC / follow-up sent', 'Moved to Initial contact']);
   });
 
   it('returns 404 for an unknown or malformed id', async () => {
@@ -296,7 +297,7 @@ describe('import from the Task Tracker', () => {
     const { body } = await request(app).get('/api/crm/import/tasks');
     const kim = body.candidates.find((c) => c.whos.includes(`Kim ${OTHER}`));
     const res = await request(app).post('/api/crm/import/tasks').send({
-      rows: [{ whos: kim.whos, ...kim.suggestion, crm_stage: 'soa' }],
+      rows: [{ whos: kim.whos, ...kim.suggestion, crm_stage: 'advice_docs' }],
     });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ created: 1, tasksLinked: 2 });

@@ -10,6 +10,7 @@ import {
 } from '../services/crm/stages.js';
 import {
   displayName, whoMatchesClient, groupWhos, suggestContact, looksLikeHousehold, folderMatches,
+  contactFromFolder,
 } from '../services/crm/names.js';
 import {
   readAllTasks, readState, writeState, addTask, isOpen, localToday, sortTasks, DUE_RE, PRIORITIES,
@@ -18,6 +19,8 @@ import { listDir, rootAvailable, absolutePathOf, statFile } from '../services/li
 import {
   practice, TIER_KEYS, THREADS, RENEWAL_WINDOW_DAYS, advisers, referralPartnerFor, tierForPremium,
 } from '../services/crm/practice.js';
+import { syncContact } from '../services/crm/sharepointSync.js';
+import { ensureWorkbenchCase } from '../services/workbench/ensureCase.js';
 
 /**
  * The CRM: contacts, what has been said to them, what is owed to them, and where
@@ -184,17 +187,41 @@ router.get(
 // Contacts
 // ---------------------------------------------------------------------------
 
+// Premium × payments a year, from a free-text frequency (blank = yearly).
+const FREQ_MULTIPLIER_SQL = `CASE
+    WHEN frequency ~* 'half|six' THEN 2 WHEN frequency ~* 'quart' THEN 4
+    WHEN frequency ~* 'fort' THEN 26 WHEN frequency ~* 'week' THEN 52
+    WHEN frequency ~* 'mon|mth' THEN 12 ELSE 1 END`;
+
 const CONTACT_LIST_SQL = `
   SELECT c.id, c.first_name, c.last_name, c.preferred_name,
          c.partner_first_name, c.partner_last_name, c.email, c.phone,
          c.status, c.crm_stage, c.crm_stage_changed_at, c.adviser, c.referral_source,
          c.sharepoint_folder, c.client_tier, c.crm_thread, c.next_review_date,
          c.created_at, c.updated_at,
+         c.new_business_premium_manual, c.transferred_premium_manual,
+         COALESCE(c.new_business_premium_manual, ck.new_business_annual)::float AS new_business_premium,
+         -- Hand figure, else the transferred policies register, else the checklist.
+         COALESCE(c.transferred_premium_manual, tf.annual, ck.transferred_annual)::float AS transferred_premium,
+         COALESCE(tf.n, 0)::int AS transfer_count,
+         tf.commission::float AS transfer_commission,
+         ck.replaced_annual::float AS replaced_premium,
+         c.upfront_commission_manual,
+         COALESCE(c.upfront_commission_manual, ck.upfront_commission)::float AS upfront_commission,
+         ck.ongoing_commission::float AS ongoing_commission,
+         ck.status AS checklist_status, ck.synced_at AS checklist_synced_at,
+         jsonb_array_length(COALESCE(ck.warnings, '[]'::jsonb)) AS checklist_warnings,
          la.occurred_at AS last_contact_at, la.kind AS last_contact_kind,
          la.subject AS last_contact_subject,
          up.occurred_at AS upcoming_at, up.kind AS upcoming_kind, up.subject AS upcoming_subject,
          COALESCE(ac.n, 0)::int AS activity_count
     FROM clients c
+    LEFT JOIN crm_checklists ck ON ck.client_id = c.id
+    LEFT JOIN (
+      SELECT client_id, count(*) AS n, SUM(commission_estimate) AS commission,
+             SUM(premium * ${FREQ_MULTIPLIER_SQL}) AS annual
+        FROM crm_transfers GROUP BY client_id
+    ) tf ON tf.client_id = c.id
     LEFT JOIN LATERAL (
       SELECT occurred_at, kind, subject FROM crm_activities a
        WHERE a.client_id = c.id AND a.kind = ANY($1) AND a.occurred_at <= now()
@@ -235,6 +262,22 @@ router.get(
     );
     const byStage = Object.fromEntries(STAGE_KEYS.map((k) => [k, 0]));
     for (const c of live) if (c.crm_stage in byStage) byStage[c.crm_stage] += 1;
+    // Premium values per stage, so the board can total each column.
+    const premiumByStage = Object.fromEntries(STAGE_KEYS.map((k) => [k, { newBusiness: 0, transferred: 0 }]));
+    for (const c of live) {
+      const s = premiumByStage[c.crm_stage];
+      if (!s) continue;
+      s.newBusiness += c.new_business_premium || 0;
+      s.transferred += c.transferred_premium || 0;
+    }
+    const inPipeline = live.filter((c) => OPEN_STAGE_KEYS.includes(c.crm_stage));
+    const written = live.filter((c) => c.crm_stage === 'in_force');
+    const total = (xs, k) => Math.round(xs.reduce((n, c) => n + (c[k] || 0), 0));
+    // Tristan's header (25 Nov 2026): "new business pipeline" = clients at the
+    // SOA or implementation stage; "total pipeline" = every opportunity sent out
+    // (CvC / follow-up) plus SOA and implementation, new business + transferred.
+    const committed = live.filter((c) => ['advice_docs', 'implementation'].includes(c.crm_stage));
+    const sentOut = live.filter((c) => ['cvc_sent', 'advice_docs', 'implementation'].includes(c.crm_stage));
 
     res.json({
       summary: {
@@ -251,6 +294,19 @@ router.get(
           return d >= 0 && d <= 30;
         }).length,
         byStage,
+        premiumByStage,
+        pipelineNewBusiness: total(inPipeline, 'new_business_premium'),
+        pipelineTransferred: total(inPipeline, 'transferred_premium'),
+        committedNewBusiness: total(committed, 'new_business_premium'),
+        committedCount: committed.length,
+        sentOutTotal: total(sentOut, 'new_business_premium') + total(sentOut, 'transferred_premium'),
+        sentOutCount: sentOut.length,
+        // Pipeline plus cover in force: everything written or being written.
+        totalNewBusiness: total(inPipeline.concat(written), 'new_business_premium'),
+        totalTransferred: total(inPipeline.concat(written), 'transferred_premium'),
+        totalUpfrontCommission: total(inPipeline.concat(written), 'upfront_commission'),
+        totalTransferCommission: total(inPipeline.concat(written), 'transfer_commission'),
+        linkedToSharePoint: live.filter((c) => c.sharepoint_folder).length,
       },
       contacts,
     });
@@ -309,6 +365,13 @@ async function contactFields(body, { creating }) {
     }
     out.next_review_date = body.next_review_date || null;
   }
+  for (const k of ['new_business_premium_manual', 'transferred_premium_manual', 'upfront_commission_manual']) {
+    if (body[k] === undefined) continue;
+    if (body[k] === null || body[k] === '') { out[k] = null; continue; }
+    const n = Number(String(body[k]).replace(/[$,\s]/g, ''));
+    if (!Number.isFinite(n) || n < 0 || n > 1e9) throw badRequest(`${k} must be a dollar amount`);
+    out[k] = Math.round(n * 100) / 100;
+  }
   if (body.sharepoint_folder !== undefined) {
     const folder = text(body.sharepoint_folder, 260);
     if (folder) {
@@ -339,7 +402,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const body = req.body || {};
     const fields = await contactFields(body, { creating: true });
-    if (fields.crm_stage === undefined) fields.crm_stage = 'lead';
+    if (fields.crm_stage === undefined) fields.crm_stage = 'initial_contact';
     if (!fields.status) fields.status = fields.crm_stage === 'in_force' ? 'active' : 'prospect';
 
     if (!body.force && fields.last_name) {
@@ -364,9 +427,58 @@ router.post(
         keys.map((k) => fields[k])
       );
       if (row.crm_stage) await insertStageActivity(db, row.id, null, row.crm_stage);
+      await ensureWorkbenchCase(db, row);
       return row;
     });
+    if (created.sharepoint_folder) await syncContact(created, { force: true }).catch(() => {});
     res.status(201).json({ ...created, display_name: displayName(created) });
+  })
+);
+
+/**
+ * POST /api/crm/contacts/from-sharepoint — add a client straight from their
+ * SharePoint folder: the name comes from the folder, then the Risk Checklist
+ * fills premiums, contact details, referrer, adviser and tier. Body: { folder, crm_stage? }.
+ */
+router.post(
+  '/contacts/from-sharepoint',
+  asyncHandler(async (req, res) => {
+    const folder = text(req.body?.folder, 260);
+    if (!folder || !validFolderName(folder)) throw badRequest('folder must be a single SharePoint client folder name');
+    const folders = await clientFolders();
+    if (!folders) throw new HttpError(503, 'The SharePoint library is not synced on this machine');
+    if (!folders.includes(folder)) throw badRequest(`No SharePoint client folder called "${folder}"`);
+
+    const { rows: existing } = await query(
+      'SELECT id, first_name, last_name, partner_first_name, partner_last_name FROM clients WHERE sharepoint_folder = $1', [folder]
+    );
+    if (existing.length) {
+      throw conflict('A contact is already linked to this folder', {
+        existing: existing.map((c) => ({ id: c.id, display_name: displayName(c) })),
+      });
+    }
+
+    const stage = req.body?.crm_stage || 'initial_contact';
+    if (!STAGE_KEYS.includes(stage)) throw badRequest(`crm_stage must be one of: ${STAGE_KEYS.join(', ')}`);
+    const fields = {
+      ...contactFromFolder(folder),
+      sharepoint_folder: folder,
+      crm_stage: stage,
+      status: stage === 'in_force' ? 'active' : 'prospect',
+    };
+    const created = await withTransaction(async (db) => {
+      const keys = Object.keys(fields);
+      const { rows: [row] } = await db.query(
+        `INSERT INTO clients (${keys.join(', ')}, crm_stage_changed_at)
+         VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')}, now()) RETURNING *`,
+        keys.map((k) => fields[k])
+      );
+      await insertStageActivity(db, row.id, null, row.crm_stage);
+      await ensureWorkbenchCase(db, row);
+      return row;
+    });
+    const sync =await syncContact(created, { force: true }).catch((err) => ({ status: 'error', message: err.message }));
+    res.status(201).json({ ...created, display_name: displayName(created), sync });
   })
 );
 
@@ -381,7 +493,7 @@ router.get(
     const { rows: [client] } = await query('SELECT * FROM clients WHERE id = $1', [req.params.id]);
     if (!client) throw notFound('Contact not found');
 
-    const [activities, transcripts, documents, sharepoint, premium] = await Promise.all([
+    const [activities, transcripts, documents, sharepoint, premium, checklist, transfers] = await Promise.all([
       query(
         'SELECT * FROM crm_activities WHERE client_id = $1 ORDER BY occurred_at DESC, created_at DESC',
         [client.id]
@@ -405,6 +517,19 @@ router.get(
             AND (action IS NULL OR action NOT IN ('replace', 'cancel'))`,
         [client.id]
       ).then((r) => r.rows[0]?.annual ?? null),
+      query(
+        `SELECT status, message, file_name, file_within, file_modified, synced_at, warnings, data,
+                new_business_annual::float, transferred_annual::float, replaced_annual::float,
+                upfront_commission::float, ongoing_commission::float
+           FROM crm_checklists WHERE client_id = $1`,
+        [client.id]
+      ).then((r) => r.rows[0] || null),
+      query(
+        `SELECT *, premium::float AS premium, commission_estimate::float AS commission_estimate,
+                (premium * ${FREQ_MULTIPLIER_SQL})::float AS annual_premium
+           FROM crm_transfers WHERE client_id = $1 ORDER BY submitted NULLS LAST, policy_number`,
+        [client.id]
+      ).then((r) => r.rows),
     ]);
 
     const { byClient, unlinked } = taskIndex();
@@ -425,6 +550,8 @@ router.get(
       tasks,
       suggestedTasks: suggested,
       sharepoint,
+      checklist,
+      transfers,
       legacy: {
         referralPartner: referralPartnerFor(client.referral_source),
         annualPremium: premium,
@@ -479,7 +606,114 @@ router.patch(
       if (stageChanged) await insertStageActivity(db, current.id, current.crm_stage, fields.crm_stage);
       return row;
     });
+    // A newly linked folder: read its Risk Checklist straight away.
+    if (fields.sharepoint_folder !== undefined) {
+      await syncContact(updated, { force: true }).catch(() => {});
+    }
     res.json({ ...updated, display_name: displayName(updated) });
+  })
+);
+
+// ---------------------------------------------------------------------------
+// Transferred policies register
+// ---------------------------------------------------------------------------
+
+const money = (v, what) => {
+  if (v === undefined || v === null || v === '') return null;
+  const n = Number(String(v).replace(/[$,\s]/g, ''));
+  if (!Number.isFinite(n) || n < 0 || n > 1e9) throw badRequest(`${what} must be a dollar amount`);
+  return Math.round(n * 100) / 100;
+};
+
+/**
+ * POST /api/crm/contacts/:id/transfers — add or update (by policy number) a
+ * transferred policy on the client's register.
+ */
+router.post(
+  '/contacts/:id/transfers',
+  asyncHandler(async (req, res) => {
+    assertUuid(req.params.id, 'contact');
+    const b = req.body || {};
+    const policy = text(b.policy_number, 60);
+    if (!policy) throw badRequest('policy_number is required');
+    if (b.submitted && !DUE_RE.test(String(b.submitted))) throw badRequest('submitted must be YYYY-MM-DD');
+    const { rows: [exists] } = await query('SELECT id FROM clients WHERE id = $1', [req.params.id]);
+    if (!exists) throw notFound('Contact not found');
+    const vals = [
+      req.params.id, text(b.life_insured, 120), text(b.insurer, 80), text(b.cover_type, 120), policy,
+      money(b.premium, 'premium'), text(b.frequency, 30), money(b.commission_estimate, 'commission_estimate'),
+      text(b.brokerage, 30), text(b.referral, 200), text(b.adviser, 60), b.submitted || null,
+      text(b.completed, 30), text(b.notes, 1000),
+    ];
+    const { rows: [row] } = await query(
+      `INSERT INTO crm_transfers (client_id, life_insured, insurer, cover_type, policy_number, premium, frequency,
+          commission_estimate, brokerage, referral, adviser, submitted, completed, notes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+       ON CONFLICT (client_id, policy_number) DO UPDATE SET life_insured = $2, insurer = $3, cover_type = $4,
+          premium = $6, frequency = $7, commission_estimate = $8, brokerage = $9, referral = $10, adviser = $11,
+          submitted = $12, completed = $13, notes = $14
+       RETURNING *`,
+      vals
+    );
+    res.status(201).json(row);
+  })
+);
+
+/** DELETE /api/crm/transfers/:id — take a policy off the register. */
+router.delete(
+  '/transfers/:id',
+  asyncHandler(async (req, res) => {
+    assertUuid(req.params.id, 'transfer');
+    const { rowCount } = await query('DELETE FROM crm_transfers WHERE id = $1', [req.params.id]);
+    if (!rowCount) throw notFound('Transfer not found');
+    res.status(204).end();
+  })
+);
+
+// ---------------------------------------------------------------------------
+// SharePoint sync (read only): premium values and checklist details
+// ---------------------------------------------------------------------------
+
+/** POST /api/crm/contacts/:id/sharepoint-sync — re-read this contact's Risk Checklist. */
+router.post(
+  '/contacts/:id/sharepoint-sync',
+  asyncHandler(async (req, res) => {
+    assertUuid(req.params.id, 'contact');
+    const { rows: [client] } = await query('SELECT * FROM clients WHERE id = $1', [req.params.id]);
+    if (!client) throw notFound('Contact not found');
+    const folders = client.sharepoint_folder ? null : await clientFolders();
+    const result = await syncContact(client, { folders, force: req.body?.force !== false });
+    res.json(result);
+  })
+);
+
+/**
+ * POST /api/crm/sharepoint-sync — every live contact. Links a folder where
+ * exactly one matches the name, and re-reads checklists that have changed.
+ */
+router.post(
+  '/sharepoint-sync',
+  asyncHandler(async (req, res) => {
+    if (!(await rootAvailable('sharepoint'))) throw new HttpError(503, 'The SharePoint library is not synced on this machine');
+    const folders = await clientFolders();
+    const { rows } = await query(`SELECT * FROM clients WHERE status <> 'archived'`);
+    const counts = { ok: 0, unchanged: 0, none: 0, unreadable: 0, no_folder: 0, offline: 0, error: 0, linked: 0 };
+    const linked = [];
+    const queue = [...rows];
+    const worker = async () => {
+      for (let c = queue.shift(); c; c = queue.shift()) {
+        try {
+          const r = await syncContact(c, { folders, force: req.body?.force === true });
+          counts[r.status] = (counts[r.status] || 0) + 1;
+          if (r.linked) { counts.linked += 1; linked.push({ id: c.id, name: displayName(c), folder: r.linked }); }
+        } catch {
+          counts.error += 1;
+        }
+      }
+    };
+    // A few at a time: each read can download a OneDrive placeholder.
+    await Promise.all([worker(), worker(), worker()]);
+    res.json({ contacts: rows.length, counts, linked });
   })
 );
 
@@ -744,10 +978,11 @@ router.post(
           const { rows: [row] } = await db.query(
             `INSERT INTO clients (${keys.join(', ')}, crm_stage_changed_at)
              VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')}, ${p.fields.crm_stage ? 'now()' : 'NULL'})
-             RETURNING id, crm_stage`,
+             RETURNING *`,
             keys.map((k) => p.fields[k])
           );
           if (row.crm_stage) await insertStageActivity(db, row.id, null, row.crm_stage);
+          await ensureWorkbenchCase(db, row);
           id = row.id;
           created += 1;
         }

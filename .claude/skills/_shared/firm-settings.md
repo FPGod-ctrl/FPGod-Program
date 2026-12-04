@@ -160,7 +160,7 @@ File names:
 | Document | Pattern | Source |
 |---|---|---|
 | Initial Meeting Notes | `<First Last> <MONDD> - Initial Meeting Notes.docx`, no leading date (default, Q-SH-11) | spec Part 3 §2 |
-| Fact Find | `<yyyy.MM.dd> - <Short> - Fact Find.docx` | spec Part 3 §2 |
+| Fact Find | `<yyyy.MM.dd> - <Short> - Fact Find.pdf` (old form: `.docx`) | spec Part 3 §2 |
 | SOA Notes | `<yyyy.MM.dd> - <Short> - SOA Notes.docx` | spec Part 3 §2 |
 | Draft SOA | `<yyyy.MM.dd> - <Short> - Statement of Advice (DRAFT).docx` | spec Part 3 §2 |
 | SOA pack folder | `<Pack name> - SOA Pack\` in Downloads (default, Q-SH-11) | spec Part 4 §6 |

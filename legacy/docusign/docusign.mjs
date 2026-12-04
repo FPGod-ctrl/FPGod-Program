@@ -19,7 +19,7 @@ const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
 // config.json:
 // { "env": "demo" | "prod", "integrationKey": "...", "userId": "...", "accountId": "...",
 //   "privateKeyFile": "private.key", "redirectUri": "https://www.docusign.com",
-//   "adviser": { "name": "Joshua Davidson", "email": "..." } }
+//   "adviser": { "name": "Tristan Biro", "email": "..." } }   // countersigns every pack (1 Dec 2026)
 function loadConfig() {
   if (!fs.existsSync(CONFIG_FILE)) throw new Error(`No config at ${CONFIG_FILE}. See legacy/docusign/README.md.`);
   const cfg = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));

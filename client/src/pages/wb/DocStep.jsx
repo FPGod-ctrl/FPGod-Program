@@ -10,7 +10,7 @@ const DATA_KEY = { cds: 'cds_json', ff: 'ff_json', 'soa-notes': 'soa_notes_json'
  * SOA Notes brief (soa-notes). Generate with Claude, preview, hand-edit the
  * data and rebuild, open the Word/PDF output.
  */
-export default function DocStep({ wb, kind, title, icon, blurb, outputs, onChanged, children, generateLabel }) {
+export default function DocStep({ wb, kind, title, icon, blurb, outputs, onChanged, children, generateLabel, autoRun, onAutoRun }) {
   const job = useRun();
   const toast = useToast();
   const data = wb[DATA_KEY[kind]];
@@ -20,8 +20,15 @@ export default function DocStep({ wb, kind, title, icon, blurb, outputs, onChang
 
   useEffect(() => { setEditing(false); }, [kind]);
 
+  // A next-step button elsewhere ("Generate Fact Find") lands here with run=1.
+  useEffect(() => {
+    if (!autoRun || job.busy) return;
+    onAutoRun?.();
+    generate();
+  }, [autoRun]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const generate = async (extraBody = {}) => {
-    if (data && !window.confirm(`Re-generate the ${title}? This replaces the current version (the Word file is rebuilt).`)) return;
+    if (data && !window.confirm(`Re-generate the ${title}? This replaces the current version (the document is rebuilt).`)) return;
     setWarnings([]);
     const r = await job.run(`/workbench/cases/${wb.id}/generate/${kind}`, extraBody);
     if (r) {

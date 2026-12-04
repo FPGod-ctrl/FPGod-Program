@@ -31,7 +31,7 @@ first, test it with drafts sent to yourself, then go live.
      "accountId": "<API Account ID>",
      "privateKeyFile": "private.key",
      "redirectUri": "https://www.docusign.com",
-     "adviser": { "name": "Joshua Davidson", "email": "<Josh's email>" },
+     "adviser": { "name": "Tristan Biro", "email": "<Tristan's work email>" },
      "testEmail": "<your own email>"
    }
    ```
